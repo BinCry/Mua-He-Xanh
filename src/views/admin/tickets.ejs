@@ -1,0 +1,46 @@
+<div class="admin-page-header mb-4">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3">
+        <div><div class="text-uppercase small fw-bold text-success mb-2" style="letter-spacing:.08em;">Vận hành hỗ trợ</div><h1 class="h3 fw-bold mb-1">Phiếu hỗ trợ</h1><p class="text-muted mb-0">Tiếp nhận, xử lý và hoàn tất yêu cầu đã được khách xác nhận gửi.</p></div>
+        <button id="admin-ticket-refresh" type="button" class="btn btn-light border rounded-pill px-3" style="min-height:44px;"><i class="bi bi-arrow-clockwise me-1"></i>Làm mới</button>
+    </div>
+</div>
+<div class="row g-4">
+    <div class="col-xl-7">
+        <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+            <div class="card-body p-3 border-bottom">
+                <div class="btn-group w-100" role="group" aria-label="Lọc hàng đợi">
+                    <button class="btn btn-outline-secondary active" data-admin-ticket-filter="open">Mới gửi</button>
+                    <button class="btn btn-outline-secondary" data-admin-ticket-filter="in_progress">Đang xử lý</button>
+                    <button class="btn btn-outline-secondary" data-admin-ticket-filter="resolved">Đã giải quyết</button>
+                </div>
+            </div>
+            <div id="admin-ticket-list" class="list-group list-group-flush" aria-live="polite"><div class="p-5 text-center text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Đang tải hàng đợi…</div></div>
+        </div>
+    </div>
+    <div class="col-xl-5">
+        <div class="card border-0 shadow-sm rounded-4 position-sticky" style="top:24px;">
+            <div id="admin-ticket-detail" class="card-body p-4"><div class="text-center py-5 text-muted"><i class="bi bi-layout-text-sidebar-reverse d-block mb-3" style="font-size:2rem;"></i><div class="fw-semibold">Chọn một phiếu để xem chi tiết</div></div></div>
+        </div>
+    </div>
+</div>
+<script>
+(() => {
+    const list = document.getElementById('admin-ticket-list'); const detail = document.getElementById('admin-ticket-detail'); let status = 'open'; let selected = null;
+    const unwrap = data => Array.isArray(data) ? data : (Array.isArray(data?.items) ? data.items : (Array.isArray(data?.tickets) ? data.tickets : []));
+    const val = (item, ...keys) => keys.map(key => item?.[key]).find(x => x !== undefined && x !== null && x !== '') || '';
+    const idOf = item => String(val(item, 'ticketId', 'ticket_id', 'id')); const stateOf = item => String(val(item, 'status') || 'open').toLowerCase();
+    const date = raw => { const d = new Date(raw); return Number.isNaN(d.getTime()) ? 'Chưa cập nhật' : new Intl.DateTimeFormat('vi-VN', { dateStyle:'medium', timeStyle:'short' }).format(d); };
+    const meta = raw => ({ open:['Mới gửi','bg-warning-subtle text-warning-emphasis'], in_progress:['Đang xử lý','bg-info-subtle text-info-emphasis'], resolved:['Đã giải quyết','bg-success-subtle text-success-emphasis'] })[raw] || ['Đang cập nhật','bg-secondary-subtle'];
+    const describe = item => String(val(item, 'summary', 'description', 'details', 'message', 'reason') || 'Yêu cầu hỗ trợ từ cuộc trò chuyện.');
+    function render(items) {
+        if (!items.length) { list.innerHTML = '<div class="p-5 text-center text-muted"><i class="bi bi-inbox d-block mb-2" style="font-size:2rem"></i>Không có phiếu trong hàng đợi này.</div>'; return; }
+        list.replaceChildren(...items.map(item => { const id=idOf(item), badge=meta(stateOf(item)); const button=document.createElement('button'); button.type='button'; button.className=`list-group-item list-group-item-action border-0 border-bottom p-3 text-start ${selected===id?'active':''}`; const title=document.createElement('div'); title.className='d-flex gap-2 align-items-center mb-1'; const strong=document.createElement('strong'); strong.className='text-truncate'; strong.textContent=String(val(item,'title','subject')||'Yêu cầu hỗ trợ'); const tag=document.createElement('span'); tag.className=`badge rounded-pill ${badge[1]}`; tag.textContent=badge[0]; title.append(strong,tag); const copy=document.createElement('div'); copy.className='small text-muted text-truncate mb-1'; copy.textContent=describe(item); const foot=document.createElement('div'); foot.className='small text-muted'; foot.textContent=`#${id} · ${date(val(item,'updatedAt','updated_at','createdAt','created_at'))}`; button.append(title,copy,foot); button.addEventListener('click',()=>show(item)); return button; }));
+    }
+    function show(item) { selected=idOf(item); const state=stateOf(item), badge=meta(state); detail.replaceChildren(); const top=document.createElement('div'); top.className='d-flex justify-content-between gap-2 align-items-start mb-3'; const wrap=document.createElement('div'); const eyebrow=document.createElement('div'); eyebrow.className='small text-muted'; eyebrow.textContent=`Phiếu #${selected}`; const heading=document.createElement('h2'); heading.className='h5 fw-bold mb-0'; heading.textContent=String(val(item,'summary','title','subject')||'Yêu cầu hỗ trợ'); wrap.append(eyebrow,heading); const tag=document.createElement('span'); tag.className=`badge rounded-pill ${badge[1]}`; tag.textContent=badge[0]; top.append(wrap,tag); const copy=document.createElement('div'); copy.className='bg-light rounded-3 p-3 mb-3'; copy.style.whiteSpace='pre-wrap'; copy.textContent=String(val(item,'details')||describe(item)); const who=document.createElement('div'); who.className='small text-muted mb-4'; const customer=val(item,'customerRef','customer_ref','requesterId','requester_id','customerName','customer_name','principalId','principal_id','userId','user_id'); who.textContent=`${customer?`Khách: ${customer} · `:''}Cập nhật: ${date(val(item,'updatedAt','updated_at','createdAt','created_at'))}`; const actions=document.createElement('div'); actions.className='d-grid gap-2'; if(state==='open') actions.append(actionButton('Tiếp nhận xử lý','bi-person-check','btn-success',()=>mutate('assign'))); if(state==='in_progress') actions.append(actionButton('Đánh dấu đã giải quyết','bi-check2-circle','btn-success',()=>mutate('resolved'))); if(state==='resolved'){ const done=document.createElement('div'); done.className='alert alert-success mb-0'; done.textContent='Phiếu đã được giải quyết.'; actions.append(done); } detail.append(top,copy,who,actions); renderActive(); }
+    function actionButton(label,icon,style,handler){ const button=document.createElement('button'); button.type='button'; button.className=`btn ${style} rounded-pill`; button.style.minHeight='44px'; button.innerHTML=`<i class="bi ${icon} me-2"></i>${label}`; button.addEventListener('click',handler); return button; }
+    function renderActive(){ list.querySelectorAll('button').forEach(button=>button.classList.toggle('active',button.textContent.includes(`#${selected}`))); }
+    async function mutate(next){ const buttons=detail.querySelectorAll('button'); buttons.forEach(b=>b.disabled=true); try { if(next==='assign') await axios.post(`/api/admin/tickets/${encodeURIComponent(selected)}/assign`,{}, {timeout:20000}); else await axios.patch(`/api/admin/tickets/${encodeURIComponent(selected)}/status`,{status:next},{timeout:20000}); selected=null; detail.innerHTML='<div class="alert alert-success mb-0">Đã cập nhật phiếu thành công.</div>'; await load(); } catch(error){ const alert=document.createElement('div'); alert.className='alert alert-danger mt-3 mb-0'; alert.textContent=error.response?.data?.message||'Không thể cập nhật phiếu. Vui lòng tải lại và thử lần nữa.'; detail.append(alert); buttons.forEach(b=>b.disabled=false); } }
+    async function load(){ list.innerHTML='<div class="p-5 text-center text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Đang tải hàng đợi…</div>'; try{ const response=await axios.get('/api/admin/tickets',{params:{status},timeout:20000}); render(unwrap(response.data?.data)); }catch(_){ list.innerHTML='<div class="p-5 text-center text-danger"><i class="bi bi-exclamation-circle d-block mb-2"></i>Chưa thể tải hàng đợi.</div>'; } }
+    document.querySelectorAll('[data-admin-ticket-filter]').forEach(button=>button.addEventListener('click',()=>{ document.querySelectorAll('[data-admin-ticket-filter]').forEach(x=>x.classList.remove('active')); button.classList.add('active'); status=button.dataset.adminTicketFilter; selected=null; detail.innerHTML='<div class="text-center py-5 text-muted">Chọn một phiếu để xem chi tiết.</div>'; load(); })); document.getElementById('admin-ticket-refresh').addEventListener('click',load); load();
+})();
+</script>

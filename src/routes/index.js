@@ -20,6 +20,7 @@ const AuthController = require('../controllers/AuthController');
 const ShopController = require('../controllers/ShopController');
 const ProfileController = require('../controllers/ProfileController');
 const PersonalizationController = require('../controllers/PersonalizationController');
+const TicketController = require('../controllers/TicketController');
 const AdminController = require('../controllers/AdminController');
 const AdminTraceController = require('../controllers/AdminTraceController');
 const ReviewController = require('../controllers/ReviewController');
@@ -381,6 +382,7 @@ router.get('/events/:id', EventController.show);
 // ===== PROFILE =====
 router.get('/profile', ensureTourist, ProfileController.index);
 router.get('/personalization', ensureAuthenticated, PersonalizationController.page);
+router.get('/tickets', ensureAuthenticated, TicketController.minePage);
 router.get('/api/me/personalization', ensureAuthenticated, PersonalizationController.get);
 router.patch('/api/me/personalization', ensureAuthenticated, PersonalizationController.settings);
 router.patch('/api/me/personalization/items/:key', ensureAuthenticated, PersonalizationController.edit);
@@ -393,6 +395,7 @@ router.get('/profile/rewards', ensureTourist, ProfileController.rewards);
 // ===== ADMIN =====
 router.get('/admin', ensureAdmin, AdminController.dashboard);
 router.get('/admin/traces', ensureAdmin, AdminTraceController.index);
+router.get('/admin/tickets', ensureAdmin, TicketController.adminPage);
 router.post('/admin/traces/search', ensureAdmin, AdminTraceController.search);
 router.get('/admin/profile', ensureAdmin, ProfileController.staffProfile);
 router.post('/api/staff/profile', ensureAuthenticated, (req, res, next) => {
@@ -566,6 +569,11 @@ router.post('/api/checkin', ensureAuthenticated, ApiController.checkin);
 router.post('/api/agent/chat', ensureAuthenticated, AgentChatController.chat);
 router.post('/api/agent/handoff/preview', ensureAuthenticated, AgentHandoffController.preview);
 router.post('/api/agent/handoff/send', ensureAuthenticated, AgentHandoffController.send);
+router.get('/api/tickets/mine', ensureAuthenticated, TicketController.mine);
+router.get('/api/tickets/:id', ensureAuthenticated, TicketController.detail);
+router.get('/api/admin/tickets', ensureAdmin, TicketController.adminList);
+router.post('/api/admin/tickets/:id/assign', ensureAdmin, TicketController.assign);
+router.patch('/api/admin/tickets/:id/status', ensureAdmin, TicketController.updateStatus);
 router.delete('/api/agent/conversation', ensureAuthenticated, AgentChatController.clear);
 router.get('/api/admin/agent/approvals', ensureAdmin, AgentChatController.pendingApprovals);
 router.post('/api/admin/agent/receipt', ensureAdmin, AgentChatController.inspectReview);

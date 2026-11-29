@@ -82,6 +82,8 @@
             const summary = typeof output.summary === 'string' ? output.summary.trim() : '';
             const question = String(output.question || '');
             content = summary ? `${summary}\n\n${question}` : question;
+        } else if (type === 'action_completed' && output?.action === 'create_support_ticket' && output?.referenceId) {
+            content = `Đã gửi phiếu #${output.referenceId}. Trạng thái: Mới gửi (OPEN). Nhân viên có thể tiếp nhận và xử lý ngay.`;
         } else {
             content = String(output?.message || 'Trợ lý chưa thể trả lời bằng thông tin đã kiểm chứng.');
         }
@@ -95,6 +97,9 @@
         }
         if (type === 'handoff') {
             actions.push({ type: 'request_handoff', label: 'Liên hệ nhân viên' });
+        }
+        if (type === 'action_completed' && output?.action === 'create_support_ticket' && output?.referenceId) {
+            actions.push({ type: 'view_my_tickets', label: 'Xem phiếu của tôi' });
         }
         return {
             role: 'assistant',
