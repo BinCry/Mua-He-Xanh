@@ -552,7 +552,7 @@
                 if (entry.preview) {
                     const preview = document.createElement('div');
                     preview.className = 'border rounded-3 p-2 mt-2 small bg-light text-dark';
-                    preview.textContent = `${entry.status === 'confirmation_required' ? 'Cần bạn xác nhận' : 'Đang chờ nhân viên phê duyệt'}: ${entry.preview}`;
+                    preview.textContent = `${entry.status === 'confirmation_required' ? 'Bản nháp phiếu hỗ trợ' : 'Đang chờ nhân viên phê duyệt'}: ${entry.preview}`;
                     bubble.append(preview);
                 }
                 if (entry.reference) {
@@ -610,6 +610,12 @@
                             button.disabled = agentRequestPending;
                             button.addEventListener('click', () => sendAgentMessage('Tạo yêu cầu đổi lịch'));
                             actions.append(button);
+                        } else if (action?.type === 'view_my_tickets') {
+                            const link = document.createElement('a');
+                            link.className = 'btn btn-sm btn-outline-success rounded-pill';
+                            link.href = '/tickets';
+                            link.textContent = String(action.label || 'Xem phiếu của tôi');
+                            actions.append(link);
                         } else if (action?.type === 'request_handoff') {
                             const button = document.createElement('button');
                             button.type = 'button';

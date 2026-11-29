@@ -10,6 +10,7 @@
     "test:traces": "node --test test/admin-traces.test.js test/same-origin.test.js test/template-compile.test.js",
     "test:personalization": "node --test test/personalization.test.js",
     "test:unit": "npm test",
+    "test:tickets": "node --test test/ticket-workflow.test.js test/agent-chat.test.js test/template-compile.test.js",
     "test:audit-db": "node --test test/audit-db-integration.test.js",
     "db:seed:audit-e2e": "node scripts/seed_audit_e2e.js",
     "db:migrate:operational": "node scripts/apply_operational_schema.js",

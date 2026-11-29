@@ -1,0 +1,114 @@
+<section class="container py-4 py-lg-5" style="max-width: 1040px;">
+    <div class="d-flex flex-column flex-md-row align-items-md-end justify-content-between gap-3 mb-4">
+        <div>
+            <div class="text-uppercase small fw-bold text-success mb-2" style="letter-spacing:.08em;">Trung tâm hỗ trợ</div>
+            <h1 class="h2 fw-bold mb-2">Phiếu hỗ trợ của tôi</h1>
+            <p class="text-muted mb-0">Theo dõi yêu cầu bạn đã xác nhận gửi cho đội ngũ Bình Lợi.</p>
+        </div>
+        <a href="/chat" class="btn btn-success rounded-pill px-4" style="min-height:44px; display:inline-flex; align-items:center; justify-content:center;">
+            <i class="bi bi-chat-dots me-2" aria-hidden="true"></i>Tạo yêu cầu trong chat
+        </a>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+        <div class="card-body p-3 p-md-4 border-bottom">
+            <div class="d-flex flex-column flex-sm-row gap-3 align-items-sm-center justify-content-between">
+                <div class="btn-group" role="group" aria-label="Lọc trạng thái phiếu">
+                    <button type="button" class="btn btn-outline-secondary active" data-ticket-filter="">Tất cả</button>
+                    <button type="button" class="btn btn-outline-secondary" data-ticket-filter="open">Mới gửi</button>
+                    <button type="button" class="btn btn-outline-secondary" data-ticket-filter="in_progress">Đang xử lý</button>
+                    <button type="button" class="btn btn-outline-secondary" data-ticket-filter="resolved">Đã giải quyết</button>
+                </div>
+                <button id="ticket-refresh" type="button" class="btn btn-light rounded-pill px-3" style="min-height:44px;">
+                    <i class="bi bi-arrow-clockwise me-1" aria-hidden="true"></i>Làm mới
+                </button>
+            </div>
+        </div>
+        <div id="ticket-list" class="list-group list-group-flush" aria-live="polite">
+            <div class="p-5 text-center text-muted"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Đang tải phiếu hỗ trợ…</div>
+        </div>
+    </div>
+</section>
+
+<div class="modal fade" id="ticket-detail-modal" tabindex="-1" aria-labelledby="ticket-detail-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 rounded-4 shadow">
+            <div class="modal-header border-0 px-4 pt-4">
+                <div><div class="small text-muted mb-1">Chi tiết phiếu</div><h2 id="ticket-detail-title" class="h5 fw-bold mb-0">Phiếu hỗ trợ</h2></div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
+            </div>
+            <div id="ticket-detail-body" class="modal-body px-4 pb-4"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+(() => {
+    const list = document.getElementById('ticket-list');
+    const detailBody = document.getElementById('ticket-detail-body');
+    let status = '';
+
+    const unwrapItems = data => Array.isArray(data) ? data : (Array.isArray(data?.items) ? data.items : (Array.isArray(data?.tickets) ? data.tickets : []));
+    const value = (item, ...keys) => keys.map(key => item?.[key]).find(entry => entry !== undefined && entry !== null && entry !== '') || '';
+    const normalizedStatus = item => String(value(item, 'status') || 'open').toLowerCase();
+    const ticketId = item => String(value(item, 'ticketId', 'ticket_id', 'id'));
+    const formatDate = raw => {
+        const date = new Date(raw);
+        return Number.isNaN(date.getTime()) ? 'Chưa cập nhật' : new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+    };
+    const statusMeta = raw => ({
+        open: ['Mới gửi', 'bg-warning-subtle text-warning-emphasis', 'bi-inbox'],
+        in_progress: ['Đang xử lý', 'bg-info-subtle text-info-emphasis', 'bi-hourglass-split'],
+        resolved: ['Đã giải quyết', 'bg-success-subtle text-success-emphasis', 'bi-check-circle']
+    })[String(raw || '').toLowerCase()] || ['Đang cập nhật', 'bg-secondary-subtle text-secondary-emphasis', 'bi-circle'];
+    const empty = (icon, title, text) => {
+        const wrap = document.createElement('div'); wrap.className = 'p-5 text-center';
+        const i = document.createElement('i'); i.className = `bi ${icon} d-block text-muted mb-3`; i.style.fontSize = '2rem';
+        const heading = document.createElement('div'); heading.className = 'fw-bold mb-1'; heading.textContent = title;
+        const copy = document.createElement('div'); copy.className = 'text-muted small'; copy.textContent = text;
+        wrap.append(i, heading, copy); list.replaceChildren(wrap);
+    };
+    function summary(item) {
+        return String(value(item, 'summary', 'description', 'details', 'message', 'reason') || 'Yêu cầu hỗ trợ từ cuộc trò chuyện.');
+    }
+    function render(items) {
+        if (!items.length) return empty('bi-ticket-perforated', 'Chưa có phiếu phù hợp', status ? 'Hãy thử chọn trạng thái khác.' : 'Phiếu sẽ xuất hiện tại đây sau khi bạn xác nhận gửi trong chat.');
+        list.replaceChildren(...items.map(item => {
+            const id = ticketId(item); const meta = statusMeta(normalizedStatus(item));
+            const button = document.createElement('button'); button.type = 'button';
+            button.className = 'list-group-item list-group-item-action border-0 border-bottom p-3 p-md-4 text-start';
+            const row = document.createElement('div'); row.className = 'd-flex gap-3 align-items-start';
+            const icon = document.createElement('span'); icon.className = `rounded-circle ${meta[1]} d-inline-flex align-items-center justify-content-center flex-shrink-0`; icon.style.cssText = 'width:44px;height:44px;'; icon.innerHTML = `<i class="bi ${meta[2]}" aria-hidden="true"></i>`;
+            const main = document.createElement('div'); main.className = 'flex-grow-1 min-w-0';
+            const top = document.createElement('div'); top.className = 'd-flex flex-wrap gap-2 align-items-center mb-1';
+            const title = document.createElement('span'); title.className = 'fw-bold'; title.textContent = String(value(item, 'title', 'subject') || 'Yêu cầu hỗ trợ');
+            const badge = document.createElement('span'); badge.className = `badge rounded-pill ${meta[1]}`; badge.textContent = meta[0]; top.append(title, badge);
+            const text = document.createElement('div'); text.className = 'text-muted small text-truncate mb-2'; text.textContent = summary(item);
+            const foot = document.createElement('div'); foot.className = 'small text-muted'; foot.textContent = `${id ? `#${id} · ` : ''}${formatDate(value(item, 'updatedAt', 'updated_at', 'createdAt', 'created_at'))}`;
+            main.append(top, text, foot); const arrow = document.createElement('i'); arrow.className = 'bi bi-chevron-right text-muted align-self-center';
+            row.append(icon, main, arrow); button.append(row); button.addEventListener('click', () => openDetail(id)); return button;
+        }));
+    }
+    async function load() {
+        list.innerHTML = '<div class="p-5 text-center text-muted"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Đang tải phiếu hỗ trợ…</div>';
+        try { const response = await axios.get('/api/tickets/mine', { params: status ? { status } : {}, timeout: 20000 }); render(unwrapItems(response.data?.data)); }
+        catch (_) { empty('bi-wifi-off', 'Chưa thể tải danh sách', 'Vui lòng kiểm tra kết nối và thử lại.'); }
+    }
+    async function openDetail(id) {
+        if (!id) return; detailBody.innerHTML = '<div class="text-center py-4"><span class="spinner-border spinner-border-sm me-2"></span>Đang tải…</div>';
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('ticket-detail-modal')).show();
+        try {
+            const response = await axios.get(`/api/tickets/${encodeURIComponent(id)}`, { timeout: 20000 }); const item = response.data?.data?.ticket || response.data?.data; const meta = statusMeta(normalizedStatus(item));
+            document.getElementById('ticket-detail-title').textContent = String(value(item, 'title', 'subject') || `Phiếu #${id}`);
+            detailBody.replaceChildren();
+            const badge = document.createElement('span'); badge.className = `badge rounded-pill ${meta[1]} mb-3`; badge.textContent = meta[0];
+            const summaryBlock = document.createElement('div'); summaryBlock.className = 'fw-semibold mb-2'; summaryBlock.textContent = String(value(item, 'summary') || 'Yêu cầu hỗ trợ');
+            const content = document.createElement('div'); content.className = 'p-3 bg-light rounded-3 mb-3'; content.style.whiteSpace = 'pre-wrap'; content.textContent = String(value(item, 'details') || summary(item));
+            const info = document.createElement('div'); info.className = 'small text-muted'; info.textContent = `Mã phiếu: ${id} · Cập nhật: ${formatDate(value(item, 'updatedAt', 'updated_at', 'createdAt', 'created_at'))}`;
+            detailBody.append(badge, summaryBlock, content, info);
+        } catch (_) { detailBody.textContent = 'Chưa thể tải chi tiết phiếu. Vui lòng thử lại.'; }
+    }
+    document.querySelectorAll('[data-ticket-filter]').forEach(button => button.addEventListener('click', () => { document.querySelectorAll('[data-ticket-filter]').forEach(item => item.classList.remove('active')); button.classList.add('active'); status = button.dataset.ticketFilter; load(); }));
+    document.getElementById('ticket-refresh').addEventListener('click', load); load();
+})();
+</script>

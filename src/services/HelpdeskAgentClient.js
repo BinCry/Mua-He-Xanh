@@ -60,6 +60,42 @@ function safeServiceFailure(error, operation = 'chat') {
     return new AgentServiceError('AGENT_UNAVAILABLE');
 }
 
+async function requestTicketApi(httpClient, env, {
+    method = 'GET', pathname, query = {}, payload, principalId, principalRole, requestId
+}) {
+    const { url, token } = serviceConfig(env);
+    const endpoint = new URL(auxiliaryUrl(url, pathname));
+    Object.entries(query).forEach(([key, value]) => {
+        if (value !== undefined && value !== null && value !== '') endpoint.searchParams.set(key, String(value));
+    });
+    let response;
+    try {
+        response = await httpClient.request({
+            method,
+            url: endpoint.toString(),
+            ...(payload === undefined ? {} : { data: payload }),
+            ...requestOptions({
+                Authorization: `Bearer ${token}`,
+                'Content-Type': 'application/json',
+                'X-Principal-ID': principalId,
+                'X-Principal-Role': principalRole,
+                'X-Request-ID': requestId
+            })
+        });
+    } catch (error) {
+        const status = Number(error?.response?.status || 0);
+        const code = status === 404 ? 'TICKET_NOT_FOUND'
+            : status === 403 ? 'TICKET_FORBIDDEN'
+                : status === 409 ? 'TICKET_CONFLICT'
+                    : [400, 422].includes(status) ? 'TICKET_INVALID' : 'AGENT_UNAVAILABLE';
+        throw new AgentServiceError(code);
+    }
+    if (response?.data?.success !== true || !Object.hasOwn(response.data, 'data')) {
+        throw new AgentServiceError('AGENT_RESPONSE_INVALID');
+    }
+    return response.data.data;
+}
+
 function createHelpdeskAgentClient({ httpClient = axios, env = process.env } = {}) {
     return {
         async personalization({ method = 'GET', key, clear = false, payload, principalId, principalRole, requestId }) {
@@ -215,6 +251,36 @@ function createHelpdeskAgentClient({ httpClient = axios, env = process.env } = {
                 if (error instanceof AgentServiceError) throw error;
                 throw safeServiceFailure(error, 'resume');
             }
+        },
+        myTickets({ principalId, principalRole, requestId, status, offset = 0, limit = 50 }) {
+            return requestTicketApi(httpClient, env, {
+                pathname: '/tickets/mine', principalId, principalRole, requestId,
+                query: { status, offset, limit }
+            });
+        },
+        ticket({ ticketId, principalId, principalRole, requestId }) {
+            return requestTicketApi(httpClient, env, {
+                pathname: `/tickets/${encodeURIComponent(ticketId)}`,
+                principalId, principalRole, requestId
+            });
+        },
+        adminTickets({ principalId, principalRole, requestId, status, offset = 0, limit = 100 }) {
+            return requestTicketApi(httpClient, env, {
+                pathname: '/admin/tickets', principalId, principalRole, requestId,
+                query: { status, offset, limit }
+            });
+        },
+        assignTicket({ ticketId, principalId, principalRole, requestId }) {
+            return requestTicketApi(httpClient, env, {
+                method: 'POST', pathname: `/admin/tickets/${encodeURIComponent(ticketId)}/assign`,
+                payload: {}, principalId, principalRole, requestId
+            });
+        },
+        updateTicketStatus({ ticketId, status, principalId, principalRole, requestId }) {
+            return requestTicketApi(httpClient, env, {
+                method: 'PATCH', pathname: `/admin/tickets/${encodeURIComponent(ticketId)}/status`,
+                payload: { status }, principalId, principalRole, requestId
+            });
         },
         async clear({ conversationId, principalId, principalRole, requestId }) {
             const { url, token } = serviceConfig(env);
