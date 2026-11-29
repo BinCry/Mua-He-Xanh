@@ -21,6 +21,7 @@ const ShopController = require('../controllers/ShopController');
 const ProfileController = require('../controllers/ProfileController');
 const PersonalizationController = require('../controllers/PersonalizationController');
 const AdminController = require('../controllers/AdminController');
+const AdminTraceController = require('../controllers/AdminTraceController');
 const ReviewController = require('../controllers/ReviewController');
 const StudioApiController = require('../controllers/StudioApiController');
 const UploadController = require('../controllers/UploadController');
@@ -391,6 +392,8 @@ router.get('/profile/rewards', ensureTourist, ProfileController.rewards);
 
 // ===== ADMIN =====
 router.get('/admin', ensureAdmin, AdminController.dashboard);
+router.get('/admin/traces', ensureAdmin, AdminTraceController.index);
+router.post('/admin/traces/search', ensureAdmin, AdminTraceController.search);
 router.get('/admin/profile', ensureAdmin, ProfileController.staffProfile);
 router.post('/api/staff/profile', ensureAuthenticated, (req, res, next) => {
     upload.single('avatar')(req, res, (err) => {

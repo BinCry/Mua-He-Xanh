@@ -1,0 +1,106 @@
+<style>
+  .trace-page { max-width: 1050px; }
+  .trace-search { max-width: 680px; border: 1px solid var(--admin-border, #e5e7eb); border-radius: 14px; background: var(--admin-card, #fff); }
+  .trace-fields { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 18px 20px; align-items: center; }
+  .trace-fields > label { font-weight: 600; margin: 0; }
+  .trace-fields .form-control, .trace-fields .form-select { min-height: 44px; }
+  .trace-custom-time { grid-column: 2; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .trace-custom-time[hidden] { display: none; }
+  .trace-custom-time small { grid-column: 1 / -1; }
+  .trace-advanced { grid-column: 1 / -1; border-top: 1px solid var(--admin-border, #e5e7eb); padding-top: 14px; }
+  .trace-advanced summary { cursor: pointer; color: var(--bs-primary); font-weight: 600; }
+  .trace-advanced-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+  .trace-run { border: 1px solid var(--admin-border, #e5e7eb); border-radius: 12px; background: var(--admin-card, #fff); overflow: hidden; }
+  .trace-run > summary, .trace-span > summary { cursor: pointer; padding: 14px 16px; font-weight: 600; }
+  .trace-span { border-top: 1px solid var(--admin-border, #e5e7eb); }
+  .trace-span > summary { font-size: .9rem; font-weight: 500; }
+  .trace-span pre { margin: 0 16px 16px; padding: 14px; border-radius: 8px; background: #111827; color: #e5e7eb; white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; }
+  @media (max-width: 640px) {
+    .trace-fields { grid-template-columns: 1fr; gap: 8px; }
+    .trace-custom-time, .trace-advanced { grid-column: 1; }
+    .trace-custom-time, .trace-advanced-grid { grid-template-columns: 1fr; }
+    .trace-custom-time small { grid-column: 1; }
+  }
+</style>
+
+<section class="trace-page">
+  <div class="mb-4">
+    <h4 class="fw-bold mb-1">Trace của Agent</h4>
+    <p class="text-secondary mb-0">Tìm các lần xử lý của Agent theo người dùng và thời gian.</p>
+  </div>
+
+  <form method="post" action="/admin/traces/search" class="trace-search p-4 mb-4">
+    <div class="trace-fields">
+      <label for="trace-email">Email người dùng</label>
+      <input id="trace-email" class="form-control" type="email" name="email" maxlength="254" autocomplete="off" placeholder="lan@example.com" value="<%= filters.email || '' %>">
+
+      <label for="trace-period">Thời gian</label>
+      <select id="trace-period" class="form-select" name="period">
+        <option value="last24h" <%= !filters.period || filters.period === 'last24h' ? 'selected' : '' %>>24 giờ gần nhất</option>
+        <option value="today" <%= filters.period === 'today' ? 'selected' : '' %>>Hôm nay</option>
+        <option value="last7d" <%= filters.period === 'last7d' ? 'selected' : '' %>>7 ngày gần nhất</option>
+        <option value="custom" <%= filters.period === 'custom' ? 'selected' : '' %>>Tùy chọn khoảng thời gian</option>
+      </select>
+
+      <div id="trace-custom-time" class="trace-custom-time" <%= filters.period === 'custom' ? '' : 'hidden' %>>
+        <div>
+          <label class="form-label" for="trace-start">Từ lúc</label>
+          <input id="trace-start" class="form-control" type="datetime-local" name="custom_start" value="<%= filters.custom_start || '' %>">
+        </div>
+        <div>
+          <label class="form-label" for="trace-end">Đến lúc</label>
+          <input id="trace-end" class="form-control" type="datetime-local" name="custom_end" value="<%= filters.custom_end || '' %>">
+        </div>
+        <small class="text-secondary">Theo giờ Việt Nam, tối đa 7 ngày.</small>
+      </div>
+
+      <details class="trace-advanced" <%= filters.run_id || filters.correlation_id ? 'open' : '' %>>
+        <summary>Tìm bằng mã request</summary>
+        <div class="trace-advanced-grid">
+          <div>
+            <label class="form-label" for="trace-run-id">Run ID</label>
+            <input id="trace-run-id" class="form-control" name="run_id" maxlength="128" value="<%= filters.run_id || '' %>">
+          </div>
+          <div>
+            <label class="form-label" for="trace-correlation-id">Correlation ID</label>
+            <input id="trace-correlation-id" class="form-control" name="correlation_id" maxlength="128" value="<%= filters.correlation_id || '' %>">
+          </div>
+        </div>
+      </details>
+    </div>
+    <button class="btn btn-primary mt-4 px-4" type="submit"><i class="bi bi-search me-2"></i>Tìm trace</button>
+  </form>
+
+  <% if (filters.email) { %><p class="text-secondary">Kết quả cho <strong><%= filters.email %></strong></p><% } %>
+  <% if (message) { %><div class="alert alert-light border" role="status"><%= message %></div><% } %>
+  <div class="d-grid gap-3">
+    <% for (const run of runs) { %>
+      <details class="trace-run">
+        <summary>Run <%= run.run_id %> · <%= (run.spans || []).length %> span</summary>
+        <% for (const span of (run.spans || [])) { %>
+          <details class="trace-span">
+            <summary>#<%= span.seq %> · <%= span.type %> · <%= span.stage %> · <%= span.status %> · <%= span.ts %></summary>
+            <pre><%= JSON.stringify(span, null, 2) %></pre>
+          </details>
+        <% } %>
+      </details>
+    <% } %>
+  </div>
+</section>
+
+<script>
+  (() => {
+    const period = document.getElementById('trace-period');
+    const custom = document.getElementById('trace-custom-time');
+    const start = document.getElementById('trace-start');
+    const end = document.getElementById('trace-end');
+    const update = () => {
+      const active = period.value === 'custom';
+      custom.hidden = !active;
+      start.required = active;
+      end.required = active;
+    };
+    period.addEventListener('change', update);
+    update();
+  })();
+</script>

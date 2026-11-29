@@ -1,0 +1,7 @@
+# Admin trace search
+
+Implementation plan: add an admin-only POST search page using existing database-backed `ensureAdmin`; resolve email with a parameterized database query to the same `users.id` sent as agent principal; send only the ID and bounded dates to the internal viewer. Audit each accepted lookup before access, with no email recorded. Rate-limit per admin, use the existing same-origin middleware, and escape all trace values in EJS. Verify controller behavior and transport restrictions with isolated tests.
+
+Deployment requires applying `scripts/trace-search-schema.sql` to the web database and setting `TRACE_VIEWER_URL` (default `http://127.0.0.1:8200`), `TRACE_VIEWER_USERNAME`, `TRACE_VIEWER_PASSWORD`. The viewer/agent share `TRACE_IDENTITY_KEY`; the web backend does not need the HMAC key. Default workspace is `binh-loi` (`TRACE_WORKSPACE_ID`). Only newly recorded spans containing `user_ref` can be found by email. Search uses timezone-aware UTC bounds up to seven days, with an exclusive end. Viewer size limits return a request to narrow the search.
+
+The page is `/admin/traces`. No credentials or user identifiers enter browser-generated URLs. Audit records store admin ID, target ID (when resolved), query kind, dates and safe run/correlation selectors; never raw email. Database audit failure blocks lookup. In-process rate limiting allows 10 searches/minute/admin; multi-process deployments must enforce a shared proxy/application limit as well.
