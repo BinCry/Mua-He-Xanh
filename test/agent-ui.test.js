@@ -50,8 +50,14 @@ test('agent UI projects approval, completion and recoverable errors', () => {
     assert.equal(approval.actions.length, 0);
     assert.doesNotMatch(approval.content, /Mã bàn giao|liên hệ nhân viên/i);
 
-    const completed = ui.project({ type: 'action_completed', message: 'Đã tạo', referenceId: 'ticket-123' });
+    const completed = ui.project({
+        type: 'action_completed',
+        action: 'create_support_ticket',
+        message: 'Đã tạo',
+        referenceId: 'ticket-123'
+    });
     assert.equal(completed.reference, 'ticket-123');
+    assert.equal(completed.content, 'Đã gửi phản ánh #ticket-123, đang chờ nhân viên xử lý.');
 
     const retry = ui.project({ type: 'temporarily_unavailable', message: 'Thử lại sau', retryable: true });
     assert.deepEqual(Array.from(retry.actions, action => action.type), ['retry', 'request_handoff']);
