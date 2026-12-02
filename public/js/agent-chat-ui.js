@@ -83,7 +83,7 @@
             const question = String(output.question || '');
             content = summary ? `${summary}\n\n${question}` : question;
         } else if (type === 'action_completed' && output?.action === 'create_support_ticket' && output?.referenceId) {
-            content = `Đã gửi phiếu #${output.referenceId}. Trạng thái: Mới gửi (OPEN). Nhân viên có thể tiếp nhận và xử lý ngay.`;
+            content = `Đã gửi phản ánh #${output.referenceId}, đang chờ nhân viên xử lý.`;
         } else {
             content = String(output?.message || 'Trợ lý chưa thể trả lời bằng thông tin đã kiểm chứng.');
         }
@@ -173,7 +173,7 @@
         title.textContent = 'Sửa nội dung yêu cầu';
         const help = root.document.createElement('p');
         help.className = 'text-muted mb-3';
-        help.textContent = 'Bạn có thể chỉnh sửa toàn bộ nội dung trước khi lưu. Việc sửa bản nháp không thay đổi booking thật.';
+        help.textContent = 'Bạn có thể chỉnh sửa toàn bộ nội dung trước khi gửi. Việc sửa phản ánh không thay đổi booking thật.';
 
         const contentLabel = root.document.createElement('label');
         contentLabel.htmlFor = 'reschedule-draft-content';
@@ -193,7 +193,7 @@
         const saveButton = root.document.createElement('button');
         saveButton.type = 'button';
         saveButton.className = 'btn btn-success me-2';
-        saveButton.textContent = 'Lưu thay đổi';
+        saveButton.textContent = 'Gửi phản ánh';
         const cancel = root.document.createElement('button');
         cancel.type = 'button';
         cancel.className = 'btn btn-outline-secondary';
@@ -201,6 +201,7 @@
         cancel.onclick = () => panel.remove();
 
         let editStarted = false;
+        let confirmationReady = false;
         saveButton.onclick = async () => {
             const revisedContent = content.value.trim();
             if (!revisedContent) {
@@ -212,21 +213,26 @@
             cancel.disabled = true;
             content.disabled = true;
             status.className = 'small text-muted mb-2';
-            status.textContent = 'Đang cập nhật bản nháp…';
+            status.textContent = 'Đang gửi phản ánh…';
+            const progress = { editStarted, confirmationReady };
             try {
-                const progress = { editStarted };
                 const result = await save(revisedContent, progress);
-                editStarted = progress.editStarted;
-                if (!result || result.type !== 'confirmation_required') throw new Error('DRAFT_EDIT_FAILED');
+                if (!result || result.type !== 'action_completed') throw new Error('TICKET_SEND_FAILED');
                 panel.remove();
             } catch (_) {
                 status.className = 'small text-danger mb-2';
-                status.textContent = 'Chưa lưu được thay đổi. Nội dung vẫn được giữ lại; vui lòng thử lại.';
+                status.textContent = 'Chưa gửi được phản ánh. Nội dung vẫn được giữ lại; vui lòng thử lại.';
                 saveButton.disabled = false;
                 content.disabled = false;
                 // Once the backend entered edit mode, closing would strand the
                 // draft between two steps. Keep the dialog open for a safe retry.
                 cancel.disabled = editStarted;
+            } finally {
+                // Preserve completed workflow steps even when a later network
+                // request throws, so retry never replays the edit operation.
+                editStarted = progress.editStarted;
+                confirmationReady = progress.confirmationReady;
+                if (panel.isConnected && editStarted) cancel.disabled = true;
             }
         };
 
@@ -264,7 +270,12 @@
                                 if (!edit || edit.type !== 'clarification_required') return null;
                                 progress.editStarted = true;
                             }
-                            return send(revisedRequest);
+                            if (!progress.confirmationReady) {
+                                const revised = await send(revisedRequest);
+                                if (!revised || revised.type !== 'confirmation_required') return null;
+                                progress.confirmationReady = true;
+                            }
+                            return send('Xác nhận gửi', { hidden: true });
                         }
                     });
                     return;
