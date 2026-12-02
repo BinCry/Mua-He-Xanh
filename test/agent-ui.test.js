@@ -98,6 +98,43 @@ test('handoff clarification shows the reviewed summary before its question', () 
     assert.deepEqual(Array.from(entry.options), ['Gửi cho nhân viên', 'Để sau']);
 });
 
+test('handoff choice preserves and submits its preview identifier', () => {
+    const ui = agentUi();
+    const entry = ui.project({
+        type: 'clarification_required',
+        question: 'Send this summary?',
+        summary: 'Reviewed handoff summary',
+        previewId: 'preview-1',
+        options: ['Send to staff', 'Later'],
+        allowFreeText: false
+    });
+    assert.equal(entry.previewId, 'preview-1');
+
+    ui.save('customer', [entry]);
+    const restored = ui.load('customer')[0];
+    assert.equal(restored.previewId, 'preview-1');
+
+    const bubble = { children: [], append(child) { this.children.push(child); } };
+    const sent = [];
+    ui.appendTicketControls(bubble, restored, [restored], false, (message, options) => sent.push({ message, options }));
+    bubble.children[0].children[0].listeners.click();
+    assert.deepEqual(JSON.parse(JSON.stringify(sent)), [{
+        message: 'Send to staff',
+        options: { handoffPreviewId: 'preview-1' }
+    }]);
+});
+
+test('both chat surfaces forward a handoff preview identifier with the selected option', () => {
+    for (const relativePath of [
+        '../src/views/chat/index.ejs',
+        '../src/views/layouts/main.ejs'
+    ]) {
+        const source = fs.readFileSync(path.join(__dirname, relativePath), 'utf8');
+        assert.match(source, /handoffPreviewId\s*=\s*''/);
+        assert.match(source, /\.\.\.\(handoffPreviewId \? \{ handoffPreviewId \} : \{\}\)/);
+    }
+});
+
 test('previous ticket controls stay disabled when another turn has started', () => {
     const ui = agentUi();
     const entry = ui.project({ type: 'clarification_required', question: 'Chọn', options: ['A'] });

@@ -116,7 +116,7 @@
 
 
     <!-- Main Content -->
-    <% if (locals.user) { %><script src="/js/agent-chat-ui.js?v=<%= assetV %>-uc03-ticket-submit-4"></script><% } %>
+    <% if (locals.user) { %><script src="/js/agent-chat-ui.js?v=<%= assetV %>-uc04-handoff-preview-5"></script><% } %>
     <main>
         <%- body %>
     </main>
@@ -924,7 +924,7 @@
             window.openHumanHandoff({ handoffId, switchToStaff: () => setFloatingChatMode(false) });
         }
 
-        async function sendFloatingAgentMessage(message, { hidden = false, showResponse = !hidden } = {}) {
+        async function sendFloatingAgentMessage(message, { hidden = false, showResponse = !hidden, handoffPreviewId = '' } = {}) {
             const question = String(message || '').trim();
             if (!floatingAgentMode || floatingAgentRequestPending || !question) return;
             const input = document.getElementById('floatingChatInput');
@@ -942,7 +942,10 @@
             if (toggle) toggle.disabled = true;
 
             try {
-                const response = await axios.post('/api/agent/chat', { message: question }, {
+                const response = await axios.post('/api/agent/chat', {
+                    message: question,
+                    ...(handoffPreviewId ? { handoffPreviewId } : {})
+                }, {
                     timeout: 40000,
                     headers: window.HelpdeskAgentUI.conversationHeaders()
                 });
