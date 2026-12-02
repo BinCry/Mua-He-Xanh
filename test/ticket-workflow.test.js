@@ -69,6 +69,8 @@ test('ticket UI exposes draft confirmation, receipt and lifecycle screens', () =
         assert.match(source, /Bản nháp phiếu hỗ trợ/);
         assert.match(source, /view_my_tickets/);
         assert.match(source, /href = '\/tickets'/);
+        assert.match(source, /showResponse = !hidden/);
+        assert.match(source, /if \(showResponse\).*loading: true/);
     }
     assert.match(mine, /\/api\/tickets\/mine/);
     assert.match(admin, /\/api\/admin\/tickets/);

@@ -271,11 +271,13 @@
                                 progress.editStarted = true;
                             }
                             if (!progress.confirmationReady) {
-                                const revised = await send(revisedRequest);
+                                // This is a workflow step, not a new customer chat
+                                // message. Keep it out of the visible transcript.
+                                const revised = await send(revisedRequest, { hidden: true });
                                 if (!revised || revised.type !== 'confirmation_required') return null;
                                 progress.confirmationReady = true;
                             }
-                            return send('Xác nhận gửi', { hidden: true });
+                            return send('Xác nhận gửi', { hidden: true, showResponse: true });
                         }
                     });
                     return;
