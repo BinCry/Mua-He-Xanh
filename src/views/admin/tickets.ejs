@@ -24,7 +24,7 @@
     </div>
 </div>
 <script>
-(() => {
+document.addEventListener('DOMContentLoaded', () => {
     const list = document.getElementById('admin-ticket-list'); const detail = document.getElementById('admin-ticket-detail'); let status = 'open'; let selected = null;
     const unwrap = data => Array.isArray(data) ? data : (Array.isArray(data?.items) ? data.items : (Array.isArray(data?.tickets) ? data.tickets : []));
     const val = (item, ...keys) => keys.map(key => item?.[key]).find(x => x !== undefined && x !== null && x !== '') || '';
@@ -42,5 +42,5 @@
     async function mutate(next){ const buttons=detail.querySelectorAll('button'); buttons.forEach(b=>b.disabled=true); try { if(next==='assign') await axios.post(`/api/admin/tickets/${encodeURIComponent(selected)}/assign`,{}, {timeout:20000}); else await axios.patch(`/api/admin/tickets/${encodeURIComponent(selected)}/status`,{status:next},{timeout:20000}); selected=null; detail.innerHTML='<div class="alert alert-success mb-0">Đã cập nhật phiếu thành công.</div>'; await load(); } catch(error){ const alert=document.createElement('div'); alert.className='alert alert-danger mt-3 mb-0'; alert.textContent=error.response?.data?.message||'Không thể cập nhật phiếu. Vui lòng tải lại và thử lần nữa.'; detail.append(alert); buttons.forEach(b=>b.disabled=false); } }
     async function load(){ list.innerHTML='<div class="p-5 text-center text-muted"><span class="spinner-border spinner-border-sm me-2"></span>Đang tải hàng đợi…</div>'; try{ const response=await axios.get('/api/admin/tickets',{params:{status},timeout:20000}); render(unwrap(response.data?.data)); }catch(_){ list.innerHTML='<div class="p-5 text-center text-danger"><i class="bi bi-exclamation-circle d-block mb-2"></i>Chưa thể tải hàng đợi.</div>'; } }
     document.querySelectorAll('[data-admin-ticket-filter]').forEach(button=>button.addEventListener('click',()=>{ document.querySelectorAll('[data-admin-ticket-filter]').forEach(x=>x.classList.remove('active')); button.classList.add('active'); status=button.dataset.adminTicketFilter; selected=null; detail.innerHTML='<div class="text-center py-5 text-muted">Chọn một phiếu để xem chi tiết.</div>'; load(); })); document.getElementById('admin-ticket-refresh').addEventListener('click',load); load();
-})();
+});
 </script>

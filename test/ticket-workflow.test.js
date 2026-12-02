@@ -73,7 +73,10 @@ test('ticket UI exposes draft confirmation, receipt and lifecycle screens', () =
         assert.match(source, /if \(showResponse\).*loading: true/);
     }
     assert.match(mine, /\/api\/tickets\/mine/);
+    assert.match(mine, /document\.addEventListener\('DOMContentLoaded'/);
+    assert.doesNotMatch(mine, /Tạo yêu cầu trong chat/);
     assert.match(admin, /\/api\/admin\/tickets/);
+    assert.match(admin, /document\.addEventListener\('DOMContentLoaded'/);
     assert.match(admin, /\/assign/);
     assert.match(admin, /status:next/);
 });

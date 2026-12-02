@@ -1,13 +1,8 @@
 <section class="container py-4 py-lg-5" style="max-width: 1040px;">
-    <div class="d-flex flex-column flex-md-row align-items-md-end justify-content-between gap-3 mb-4">
-        <div>
-            <div class="text-uppercase small fw-bold text-success mb-2" style="letter-spacing:.08em;">Trung tâm hỗ trợ</div>
-            <h1 class="h2 fw-bold mb-2">Phiếu hỗ trợ của tôi</h1>
-            <p class="text-muted mb-0">Theo dõi yêu cầu bạn đã xác nhận gửi cho đội ngũ Bình Lợi.</p>
-        </div>
-        <a href="/chat" class="btn btn-success rounded-pill px-4" style="min-height:44px; display:inline-flex; align-items:center; justify-content:center;">
-            <i class="bi bi-chat-dots me-2" aria-hidden="true"></i>Tạo yêu cầu trong chat
-        </a>
+    <div class="mb-4">
+        <div class="text-uppercase small fw-bold text-success mb-2" style="letter-spacing:.08em;">Trung tâm hỗ trợ</div>
+        <h1 class="h2 fw-bold mb-2">Phiếu hỗ trợ của tôi</h1>
+        <p class="text-muted mb-0">Theo dõi yêu cầu bạn đã xác nhận gửi cho đội ngũ Bình Lợi.</p>
     </div>
 
     <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
@@ -43,7 +38,7 @@
 </div>
 
 <script>
-(() => {
+document.addEventListener('DOMContentLoaded', () => {
     const list = document.getElementById('ticket-list');
     const detailBody = document.getElementById('ticket-detail-body');
     let status = '';
@@ -110,5 +105,5 @@
     }
     document.querySelectorAll('[data-ticket-filter]').forEach(button => button.addEventListener('click', () => { document.querySelectorAll('[data-ticket-filter]').forEach(item => item.classList.remove('active')); button.classList.add('active'); status = button.dataset.ticketFilter; load(); }));
     document.getElementById('ticket-refresh').addEventListener('click', load); load();
-})();
+});
 </script>
