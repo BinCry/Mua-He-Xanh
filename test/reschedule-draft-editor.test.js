@@ -129,9 +129,10 @@ test('ticket edit control saves and confirms through the existing conversation',
         sent[1].message,
         'Ngày 16/12/2026 lúc 10:00. Ghi chú: Ưu tiên buổi sáng'
     );
-    assert.equal(Object.keys(sent[1].options).length, 0);
+    assert.equal(sent[1].options.hidden, true);
     assert.equal(sent[2].message, 'Xác nhận gửi');
     assert.equal(sent[2].options.hidden, true);
+    assert.equal(sent[2].options.showResponse, true);
     assert.equal(find(element => element.id === 'reschedule-draft-editor'), undefined);
 });
 

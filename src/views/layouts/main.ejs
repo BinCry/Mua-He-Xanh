@@ -116,7 +116,7 @@
 
 
     <!-- Main Content -->
-    <% if (locals.user) { %><script src="/js/agent-chat-ui.js?v=<%= assetV %>-uc03-ticket-submit-3"></script><% } %>
+    <% if (locals.user) { %><script src="/js/agent-chat-ui.js?v=<%= assetV %>-uc03-ticket-submit-4"></script><% } %>
     <main>
         <%- body %>
     </main>
@@ -924,7 +924,7 @@
             window.openHumanHandoff({ handoffId, switchToStaff: () => setFloatingChatMode(false) });
         }
 
-        async function sendFloatingAgentMessage(message, { hidden = false } = {}) {
+        async function sendFloatingAgentMessage(message, { hidden = false, showResponse = !hidden } = {}) {
             const question = String(message || '').trim();
             if (!floatingAgentMode || floatingAgentRequestPending || !question) return;
             const input = document.getElementById('floatingChatInput');
@@ -935,7 +935,7 @@
                 window.HelpdeskAgentUI.save(floatingAgentUserId, floatingAgentMessages);
             }
             floatingAgentRequestPending = true;
-            if (!hidden) floatingAgentMessages.push({ role: 'assistant', loading: true });
+            if (showResponse) floatingAgentMessages.push({ role: 'assistant', loading: true });
             renderFloatingAgentMessages();
             if (input) input.disabled = true;
             if (sendButton) sendButton.disabled = true;
@@ -950,7 +950,7 @@
                 if (response.data?.success !== true || !output || typeof output.type !== 'string') {
                     throw new Error('AGENT_RESPONSE_INVALID');
                 }
-                if (!hidden) {
+                if (showResponse) {
                     floatingAgentMessages.pop();
                     floatingAgentMessages.push(output.type === 'handoff'
                         ? { ...window.HelpdeskAgentUI.project(output), actions: [{ type: 'request_handoff', label: 'Xem tóm tắt và chat nhân viên', handoffId: output.handoffId }] }
@@ -958,7 +958,7 @@
                 }
                 return output;
             } catch (error) {
-                if (hidden) return null;
+                if (!showResponse) return null;
                 floatingAgentMessages.pop();
                 const paused = error?.response?.status === 409;
                 floatingAgentMessages.push({

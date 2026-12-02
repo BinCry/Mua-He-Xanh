@@ -722,14 +722,14 @@
         if (input) toggleTouristSendIcon(input);
     }
 
-    async function sendAgentMessage(message, { hidden = false } = {}) {
+    async function sendAgentMessage(message, { hidden = false, showResponse = !hidden } = {}) {
         if (!agentMode || agentRequestPending || !message) return;
         const input = document.getElementById('chat-input');
         const sendButton = document.getElementById('tourist-btn-send');
         const toggle = document.getElementById('agent-mode-toggle');
         if (!hidden) addAgentMessage('user', message);
         agentRequestPending = true;
-        if (!hidden) agentMessages.push({ role: 'assistant', loading: true });
+        if (showResponse) agentMessages.push({ role: 'assistant', loading: true });
         renderAgentMessages();
         if (input) input.disabled = true;
         if (sendButton) sendButton.disabled = true;
@@ -745,7 +745,7 @@
                 throw new Error('AGENT_RESPONSE_INVALID');
             }
 
-            if (!hidden) {
+            if (showResponse) {
                 agentMessages.pop();
                 agentMessages.push(output.type === 'handoff'
                         ? { ...window.HelpdeskAgentUI.project(output), actions: [{ type: 'request_handoff', label: 'Xem tóm tắt và chat nhân viên', handoffId: output.handoffId }] }
@@ -755,7 +755,7 @@
             }
             return output;
         } catch (error) {
-            if (hidden) return null;
+            if (!showResponse) return null;
             agentMessages.pop();
             const paused = error?.response?.status === 409;
             addAgentMessage('assistant', paused
