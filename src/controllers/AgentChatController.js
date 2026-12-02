@@ -4,6 +4,7 @@ const { AgentServiceError, createHelpdeskAgentClient } = require('../services/He
 const { createReviewReceipt, readReviewReceipt } = require('../services/AgentReviewReceipt');
 
 const IDENTIFIER_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+const HANDOFF_PREVIEW_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
 const SESSION_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_MESSAGE_LENGTH = 2000;
 const agentClient = createHelpdeskAgentClient();
@@ -54,10 +55,13 @@ function createAgentChatController({ client = agentClient, env = process.env } =
             }
 
             const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
+            const handoffPreviewId = req.body?.handoffPreviewId == null
+                ? '' : String(req.body.handoffPreviewId).trim();
             if (
                 !message ||
                 message.length > MAX_MESSAGE_LENGTH ||
-                /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(message)
+                /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(message) ||
+                (handoffPreviewId && !HANDOFF_PREVIEW_ID_PATTERN.test(handoffPreviewId))
             ) {
                 return res.status(400).json({
                     success: false,
@@ -77,6 +81,7 @@ function createAgentChatController({ client = agentClient, env = process.env } =
                 const conversationId = `web-${agentConversationUuid(req, res)}`;
                 const output = await client.chat({
                     message,
+                    handoffPreviewId: handoffPreviewId || undefined,
                     conversationId,
                     principalId,
                     principalRole: isAdmin(user) ? 'admin' : 'customer',

@@ -52,6 +52,7 @@
             status: String(entry.status || '').slice(0, 40),
             options: Array.isArray(entry.options) ? entry.options.slice(0, 10) : [],
             allowFreeText: entry.allowFreeText !== false,
+            previewId: String(entry.previewId || '').slice(0, 64),
             confirmationId: String(entry.confirmationId || '').slice(0, 128),
             reviewReceipt: /^ar1\.[A-Za-z0-9_-]{40,1800}$/.test(String(entry.reviewReceipt || ''))
                 ? entry.reviewReceipt : ''
@@ -113,6 +114,7 @@
             options: type === 'clarification_required' && Array.isArray(output.options)
                 ? output.options.filter(option => typeof option === 'string' && option.trim() && option.length <= MAX_TEXT).slice(0, 10) : [],
             allowFreeText: output?.allowFreeText !== false,
+            previewId: type === 'clarification_required' ? String(output.previewId || '').slice(0, 64) : '',
             confirmationId: type === 'confirmation_required' ? String(output.confirmationId || '') : '',
             reviewReceipt: String(output?.reviewReceipt || '')
         };
@@ -283,7 +285,7 @@
                     return;
                 }
                 Array.from(controls.children).forEach(control => { control.disabled = true; });
-                await send(label);
+                await send(label, entry.previewId ? { handoffPreviewId: entry.previewId } : undefined);
             });
             controls.append(button);
         });
