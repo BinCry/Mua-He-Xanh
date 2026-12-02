@@ -67,21 +67,21 @@ function browser() {
     return { ui: window.HelpdeskAgentUI, find, body };
 }
 
-test('reschedule popup allows editing the complete draft', async () => {
+test('reschedule popup sends the edited draft', async () => {
     const { ui, find } = browser();
     const saved = [];
     ui.openRescheduleDraftEditor({
         preview,
         save: async value => {
             saved.push(value);
-            return { type: 'confirmation_required' };
+            return { type: 'action_completed' };
         }
     });
 
     assert.equal(find(element => element.id === 'reschedule-draft-content').value, preview);
     find(element => element.id === 'reschedule-draft-content').value =
         'Ngày 16/12/2026 lúc 10:00. Ghi chú: Ưu tiên buổi sáng';
-    await find(element => element.textContent === 'Lưu thay đổi').onclick();
+    await find(element => element.textContent === 'Gửi phản ánh').onclick();
 
     assert.deepEqual(saved, [
         'Ngày 16/12/2026 lúc 10:00. Ghi chú: Ưu tiên buổi sáng'
@@ -98,7 +98,7 @@ test('cancel closes popup without changing the agent draft', () => {
     assert.equal(find(element => element.id === 'reschedule-draft-editor'), undefined);
 });
 
-test('ticket edit control opens popup then saves through the existing conversation', async () => {
+test('ticket edit control saves and confirms through the existing conversation', async () => {
     const { ui, find, body } = browser();
     const entry = {
         role: 'assistant',
@@ -110,11 +110,9 @@ test('ticket edit control opens popup then saves through the existing conversati
     const sent = [];
     const send = async (message, options = {}) => {
         sent.push({ message, options });
-        return {
-            type: message === 'Sửa toàn bộ nội dung'
-                ? 'clarification_required'
-                : 'confirmation_required'
-        };
+        if (message === 'Sửa toàn bộ nội dung') return { type: 'clarification_required' };
+        if (message === 'Xác nhận gửi') return { type: 'action_completed' };
+        return { type: 'confirmation_required' };
     };
     ui.appendTicketControls(body, entry, messages, false, send);
 
@@ -122,9 +120,9 @@ test('ticket edit control opens popup then saves through the existing conversati
     assert.deepEqual(sent, []);
     find(element => element.id === 'reschedule-draft-content').value =
         'Ngày 16/12/2026 lúc 10:00. Ghi chú: Ưu tiên buổi sáng';
-    await find(element => element.textContent === 'Lưu thay đổi').onclick();
+    await find(element => element.textContent === 'Gửi phản ánh').onclick();
 
-    assert.equal(sent.length, 2);
+    assert.equal(sent.length, 3);
     assert.equal(sent[0].message, 'Sửa toàn bộ nội dung');
     assert.equal(sent[0].options.hidden, true);
     assert.equal(
@@ -132,4 +130,50 @@ test('ticket edit control opens popup then saves through the existing conversati
         'Ngày 16/12/2026 lúc 10:00. Ghi chú: Ưu tiên buổi sáng'
     );
     assert.equal(Object.keys(sent[1].options).length, 0);
+    assert.equal(sent[2].message, 'Xác nhận gửi');
+    assert.equal(sent[2].options.hidden, true);
+    assert.equal(find(element => element.id === 'reschedule-draft-editor'), undefined);
+});
+
+test('retry after confirmation failure keeps the edit and only retries confirmation', async () => {
+    const { ui, find, body } = browser();
+    const entry = {
+        role: 'assistant',
+        status: 'confirmation_required',
+        confirmationId: 'confirmation-1',
+        preview
+    };
+    const messages = [entry];
+    const sent = [];
+    let confirmationAttempts = 0;
+    const send = async (message, options = {}) => {
+        sent.push({ message, options });
+        if (message === 'Sửa toàn bộ nội dung') return { type: 'clarification_required' };
+        if (message === 'Xác nhận gửi') {
+            confirmationAttempts += 1;
+            if (confirmationAttempts === 1) throw new Error('temporary network failure');
+            return { type: 'action_completed' };
+        }
+        return { type: 'confirmation_required' };
+    };
+    ui.appendTicketControls(body, entry, messages, false, send);
+
+    await find(element => element.textContent === '2. Sửa nội dung').onclick();
+    const content = find(element => element.id === 'reschedule-draft-content');
+    content.value = 'Nội dung phản ánh đã chỉnh sửa';
+    const submit = find(element => element.textContent === 'Gửi phản ánh');
+    await submit.onclick();
+
+    assert.equal(content.value, 'Nội dung phản ánh đã chỉnh sửa');
+    assert.equal(find(element => element.id === 'reschedule-draft-editor') !== undefined, true);
+    assert.match(find(element => element.role === 'status').textContent, /Chưa gửi được phản ánh/);
+
+    await submit.onclick();
+    assert.deepEqual(sent.map(item => item.message), [
+        'Sửa toàn bộ nội dung',
+        'Nội dung phản ánh đã chỉnh sửa',
+        'Xác nhận gửi',
+        'Xác nhận gửi'
+    ]);
+    assert.equal(find(element => element.id === 'reschedule-draft-editor'), undefined);
 });
