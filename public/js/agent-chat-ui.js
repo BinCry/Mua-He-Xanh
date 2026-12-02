@@ -93,8 +93,12 @@
         }
         const actions = Array.isArray(output?.suggestedActions) ? [...output.suggestedActions] : [];
         if (type === 'temporarily_unavailable') {
-            if (output.retryable) actions.push({ type: 'retry', label: 'Thử lại' });
-            actions.push({ type: 'request_handoff', label: 'Chat nhân viên' });
+            if (output.retryable && !actions.some(action => action?.type === 'retry')) {
+                actions.push({ type: 'retry', label: 'Thử lại' });
+            }
+            if (!actions.some(action => action?.type === 'request_handoff')) {
+                actions.push({ type: 'request_handoff', label: 'Chat nhân viên' });
+            }
         }
         if (type === 'handoff') {
             actions.push({ type: 'request_handoff', label: 'Liên hệ nhân viên' });
