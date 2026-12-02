@@ -65,6 +65,19 @@ test('agent UI projects approval, completion and recoverable errors', () => {
     assert.deepEqual(Array.from(terminal.actions, action => action.type), ['request_handoff']);
 });
 
+test('recoverable errors preserve server actions without duplicate buttons', () => {
+    const ui = agentUi();
+    const entry = ui.project({
+        type: 'temporarily_unavailable',
+        retryable: true,
+        suggestedActions: [
+            { type: 'retry', label: 'Retry request' },
+            { type: 'request_handoff', label: 'Contact staff' }
+        ]
+    });
+    assert.deepEqual(Array.from(entry.actions, action => action.label), ['Retry request', 'Contact staff']);
+});
+
 test('ticket questions preserve choices and confirmation controls send only once', () => {
     const ui = agentUi();
     const question = ui.project({ type: 'clarification_required', question: 'Chọn buổi', options: ['Buổi A', 'Buổi B'], allowFreeText: false });
