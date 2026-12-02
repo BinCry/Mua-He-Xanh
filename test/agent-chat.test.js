@@ -114,6 +114,30 @@ test('a fresh page conversation overrides the long-lived account session', async
     assert.notEqual(request.conversationId, `web-${SESSION_UUID}`);
 });
 
+test('web route forwards a valid handoff preview and rejects a forged identifier', async () => {
+    let request;
+    const controller = createAgentChatController({
+        client: { async chat(value) { request = value; return { type: 'handoff', message: 'Forwarded.' }; } }
+    });
+
+    const accepted = response();
+    await controller.chat({
+        body: { message: 'Send to staff', handoffPreviewId: 'preview-1' },
+        headers: { 'x-agent-conversation-id': PAGE_UUID },
+        user: { id: 'customer-123', role: 'user' }
+    }, accepted);
+    assert.equal(accepted.statusCode, 200);
+    assert.equal(request.handoffPreviewId, 'preview-1');
+
+    const rejected = response();
+    await controller.chat({
+        body: { message: 'Send to staff', handoffPreviewId: '../preview-1' },
+        headers: { 'x-agent-conversation-id': PAGE_UUID },
+        user: { id: 'customer-123', role: 'user' }
+    }, rejected);
+    assert.equal(rejected.statusCode, 400);
+});
+
 test('web route maps administrators from trusted session data', async () => {
     let request;
     const controller = createAgentChatController({
