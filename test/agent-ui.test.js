@@ -6,7 +6,7 @@ const vm = require('node:vm');
 
 let conversationSequence = 0;
 
-function agentUi() {
+function agentUi({ tab, scope, owner = 'customer' } = {}) {
     const window = {
         document: { createElement() {
             return {
@@ -16,12 +16,18 @@ function agentUi() {
                 addEventListener(name, handler) { this.listeners[name] = handler; }
             };
         } },
+        sessionStorage: tab && {
+            getItem: key => tab.get(key) || null,
+            setItem: (key, value) => tab.set(key, value),
+            removeItem: key => tab.delete(key)
+        },
         location: { origin: 'https://www.dulichbinhloi.com' },
         crypto: { randomUUID() {
             conversationSequence += 1;
             return `00000000-0000-4000-8000-${String(conversationSequence).padStart(12, '0')}`;
         } }
     };
+    window.document.currentScript = { dataset: { agentChatScope: scope, agentChatUser: owner } };
     const source = fs.readFileSync(path.join(__dirname, '../public/js/agent-chat-ui.js'), 'utf8');
     vm.runInNewContext(source, { window, URL });
     return window.HelpdeskAgentUI;
@@ -38,6 +44,35 @@ test('each page runtime owns a fresh AI conversation and reset rotates it', () =
     );
     first.beginConversation();
     assert.notEqual(first.conversationId(), firstId);
+});
+
+test('chat restores in the same tab and login session, and resets across sessions', () => {
+    const tab = new Map();
+    const login = { tab, scope: 'login-1' };
+    const first = agentUi(login);
+    first.save('customer', [
+        { role: 'user', content: 'Ask about a workshop' },
+        { role: 'assistant', content: 'Workshop options' },
+        { role: 'assistant', loading: true }
+    ]);
+    const second = agentUi(login);
+    assert.equal(second.conversationHeaders()['X-Agent-Conversation-ID'], first.conversationId());
+    assert.deepEqual(Array.from(second.load('customer'), entry => entry.content),
+        ['Ask about a workshop', 'Workshop options']);
+    assert.equal(second.load('another-customer').length, 0);
+
+    const resetId = second.beginConversation();
+    assert.notEqual(resetId, first.conversationId());
+    const third = agentUi(login);
+    assert.equal(third.conversationId(), resetId);
+    assert.equal(third.load('customer').length, 0);
+    third.save('customer', [{ role: 'user', content: 'Private chat' }]);
+
+    const nextLogin = agentUi({ tab, scope: 'login-2' });
+    assert.notEqual(nextLogin.conversationId(), resetId);
+    assert.equal(nextLogin.load('customer').length, 0);
+    agentUi({ tab });
+    assert.equal(tab.size, 0);
 });
 
 test('agent UI projects approval, completion and recoverable errors', () => {

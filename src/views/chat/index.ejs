@@ -797,7 +797,6 @@
                 headers: window.HelpdeskAgentUI.conversationHeaders()
             });
             window.HelpdeskAgentUI.beginConversation();
-            window.HelpdeskAgentUI.clear(currentUser?.id);
             agentMessages.length = 0;
             addAgentMessage('assistant', 'Đã bắt đầu hội thoại AI mới. Bạn có thể nhập câu hỏi tiếp theo.');
         } catch (error) {
