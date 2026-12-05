@@ -4,6 +4,7 @@ const path = require('path');
 const https = require('https');
 const cors = require('cors');
 const session = require('express-session');
+const { createHmac } = require('node:crypto');
 const cookieParser = require('cookie-parser');
 const expressLayouts = require('express-ejs-layouts');
 const passport = require('./config/passport');
@@ -426,6 +427,11 @@ app.use(async (req, res, next) => {
     res.locals.appName = 'Bình Lợi - Miền Tây giữa lòng Sài Gòn';
     res.locals.session = req.session || {};
     res.locals.user = req.user || req.session?.user || null;
+    res.locals.agentChatScope = res.locals.user?.id && req.sessionID
+        ? createHmac('sha256', process.env.SESSION_SECRET || 'development-only-session-secret')
+            .update(JSON.stringify(['agent-chat', req.sessionID, res.locals.user.id]))
+            .digest('hex')
+        : '';
     res.locals.personalizationAvailable = !['false', '0', 'off'].includes(String(process.env.AI_PERSONALIZATION_ENABLED || '').toLowerCase());
     res.locals.currentPath = req.path;
     res.locals.safeJsonForScript = safeJsonForScript;

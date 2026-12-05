@@ -116,7 +116,7 @@
 
 
     <!-- Main Content -->
-    <% if (locals.user) { %><script src="/js/agent-chat-ui.js?v=<%= assetV %>-uc05-retry-actions"></script><% } %>
+    <script src="/js/agent-chat-ui.js?v=<%= assetV %>-session-history" data-agent-chat-scope="<%= locals.agentChatScope || '' %>" data-agent-chat-user="<%= locals.user?.id || '' %>"></script>
     <main>
         <%- body %>
     </main>
@@ -1005,7 +1005,6 @@
                     headers: window.HelpdeskAgentUI.conversationHeaders()
                 });
                 window.HelpdeskAgentUI.beginConversation();
-                window.HelpdeskAgentUI.clear(floatingAgentUserId);
                 floatingAgentMessages = [{ role: 'assistant', content: 'Đã bắt đầu hội thoại AI mới. Bạn có thể nhập câu hỏi tiếp theo.' }];
                 renderFloatingAgentMessages();
             } catch (error) {

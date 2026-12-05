@@ -3,6 +3,9 @@
 
     const MAX_HISTORY = 24;
     const MAX_TEXT = 2000;
+    const STORAGE_KEY = 'helpdesk:active-chat';
+    const scope = root.document.currentScript?.dataset.agentChatScope;
+    const owner = root.document.currentScript?.dataset.agentChatUser;
     const histories = new Map();
     let activeConversationId = createConversationId();
 
@@ -24,8 +27,34 @@
         return { 'X-Agent-Conversation-ID': activeConversationId };
     }
 
+    function persist() {
+        if (!scope || !owner) return;
+        try {
+            root.sessionStorage.setItem(STORAGE_KEY, JSON.stringify({
+                scope, conversationId: activeConversationId, entries: histories.get(owner) || []
+            }));
+        } catch (_) { /* Chat can continue in memory. */ }
+    }
+
+    function restore() {
+        try {
+            const stored = JSON.parse(root.sessionStorage.getItem(STORAGE_KEY));
+            if (scope && owner && stored?.scope === scope
+                && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(stored.conversationId)
+                && Array.isArray(stored.entries)) {
+                activeConversationId = stored.conversationId;
+                histories.set(owner, stored.entries.slice(-MAX_HISTORY).map(cleanEntry).filter(Boolean));
+                return;
+            }
+        } catch (_) { /* Start fresh if storage is unavailable or unreadable. */ }
+        try { root.sessionStorage.removeItem(STORAGE_KEY); } catch (_) { /* Storage unavailable. */ }
+        persist();
+    }
+
     function beginConversation() {
         activeConversationId = createConversationId();
+        histories.clear();
+        persist();
         return activeConversationId;
     }
 
@@ -60,18 +89,21 @@
     }
 
     function load(userId) {
-        if (!userId) return [];
         return [...(histories.get(historyKey(userId)) || [])];
     }
 
     function save(userId, messages) {
         if (!userId) return;
-        const entries = messages.slice(-MAX_HISTORY).map(cleanEntry).filter(Boolean);
-        histories.set(historyKey(userId), entries);
+        const key = historyKey(userId);
+        const entries = messages.filter(entry => !entry?.loading).slice(-MAX_HISTORY).map(cleanEntry).filter(Boolean);
+        histories.set(key, entries);
+        if (key === owner) persist();
     }
 
     function clear(userId) {
-        if (userId) histories.delete(historyKey(userId));
+        const key = historyKey(userId);
+        histories.delete(key);
+        if (key === owner) persist();
     }
 
     function project(output) {
@@ -294,6 +326,14 @@
             controls.append(button);
         });
         bubble.append(controls);
+    }
+
+    restore();
+    if (scope) {
+        // A restored page may hold a stale transcript or a previous login.
+        root.addEventListener?.('pageshow', event => {
+            if (event.persisted) root.location.reload();
+        });
     }
 
     root.HelpdeskAgentUI = {
