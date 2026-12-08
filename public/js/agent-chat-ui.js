@@ -58,6 +58,24 @@
         return activeConversationId;
     }
 
+    async function eraseConversation(headers, notify) {
+        for (let attempt = 0; attempt < 24; attempt += 1) {
+            if (attempt) await new Promise(resolve => root.setTimeout(resolve, 2500));
+            try {
+                const response = await root.axios.delete('/api/agent/conversation', {
+                    data: { confirm: 'clear', defer: true }, headers, timeout: 5000
+                });
+                if (response.data?.data?.cleared === true) {
+                    notify('Đã xóa cuộc trò chuyện cũ.');
+                    return;
+                }
+            } catch (error) {
+                if ([401, 403].includes(error.response?.status)) break;
+            }
+        }
+        notify('Chưa xác nhận xóa xong cuộc trò chuyện cũ.');
+    }
+
     function historyKey(userId) {
         return String(userId || '').slice(0, 128);
     }
@@ -338,7 +356,7 @@
 
     root.HelpdeskAgentUI = {
         load, save, clear, project, citationUrl, handoffSummary, appendTicketControls, choiceOnly,
-        conversationId, conversationHeaders, beginConversation, parseReschedulePreview,
+        conversationId, conversationHeaders, beginConversation, eraseConversation, parseReschedulePreview,
         openRescheduleDraftEditor
     };
 })(window);

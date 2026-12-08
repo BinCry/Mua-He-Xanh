@@ -8,6 +8,12 @@ const HANDOFF_PREVIEW_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/;
 const SESSION_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_MESSAGE_LENGTH = 2000;
 const agentClient = createHelpdeskAgentClient();
+const CONVERSATION_CONFLICTS = {
+    AGENT_CONVERSATION_PAUSED: 'Hội thoại AI đang chờ nhân viên xử lý.',
+    AGENT_RUN_IN_PROGRESS: 'Trợ lý vẫn đang xử lý lượt trước. Vui lòng đợi rồi thử lại.',
+    AGENT_CONVERSATION_CLEARING: 'Cuộc trò chuyện cũ đang được xóa.',
+    AGENT_CONVERSATION_CONFLICT: 'Trạng thái hội thoại đã thay đổi. Vui lòng thử lại.'
+};
 
 function isAdmin(user) {
     return user?.role === 'admin' || Number(user?.role_id) === 1;
@@ -27,8 +33,8 @@ function createAgentChatController({ client = agentClient, env = process.env } =
     }
 
     function serviceFailure(res, error) {
-        if (error instanceof AgentServiceError && error.code === 'AGENT_CONVERSATION_PAUSED') {
-            return res.status(409).json({ success: false, message: 'Hội thoại AI đang chờ nhân viên xử lý.' });
+        if (error instanceof AgentServiceError && Object.hasOwn(CONVERSATION_CONFLICTS, error.code)) {
+            return res.status(409).json({ success: false, code: error.code, message: CONVERSATION_CONFLICTS[error.code] });
         }
         if (error instanceof AgentServiceError && error.code === 'AGENT_PAUSE_CONFLICT') {
             return res.status(409).json({ success: false, message: 'Yêu cầu đã thay đổi hoặc đã được xử lý. Hãy kiểm tra lại với khách.' });
@@ -91,11 +97,8 @@ function createAgentChatController({ client = agentClient, env = process.env } =
                 // Chỉ trả kết quả công khai; ID phiên và thông tin xác thực ở lại server.
                 return res.json({ success: true, data: { output: publicOutput(output, conversationId) } });
             } catch (error) {
-                if (error instanceof AgentServiceError && error.code === 'AGENT_CONVERSATION_PAUSED') {
-                    return res.status(409).json({
-                        success: false,
-                        message: 'Hội thoại AI đang chờ nhân viên xử lý. Bạn có thể chuyển sang chat nhân viên.'
-                    });
+                if (error instanceof AgentServiceError && Object.hasOwn(CONVERSATION_CONFLICTS, error.code)) {
+                    return serviceFailure(res, error);
                 }
                 return res.status(503).json({
                     success: false,
@@ -112,13 +115,15 @@ function createAgentChatController({ client = agentClient, env = process.env } =
                 return res.status(401).json({ success: false, message: 'Vui lòng đăng nhập lại.' });
             }
             try {
-                const cleared = await client.clear({
+                const defer = req.body.defer === true;
+                const result = await client.clear({
                     conversationId: `web-${agentConversationUuid(req, res)}`,
                     principalId: String(user.id),
                     principalRole: isAdmin(user) ? 'admin' : 'customer',
-                    requestId: uuidv4()
+                    requestId: uuidv4(),
+                    ...(defer ? { defer } : {})
                 });
-                return res.json({ success: true, data: { cleared } });
+                return res.json({ success: true, data: defer ? result : { cleared: result } });
             } catch (error) {
                 return serviceFailure(res, error);
             }

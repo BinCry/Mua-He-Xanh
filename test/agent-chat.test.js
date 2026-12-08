@@ -11,7 +11,8 @@ const SESSION_UUID = 'f9d3b46b-fdc6-43c9-9d10-1bb22810abf7';
 const PAGE_UUID = '2eb7bdc5-7ae2-4ca8-9b18-c973ac77d439';
 const TEST_TOKEN = 'test-service-token-with-at-least-32-characters';
 
-test('a paused agent conversation keeps its 409 status without leaking upstream details', async () => {
+test('only the explicit pause code displays the staff waiting message', async () => {
+    let upstreamCode = 'CONVERSATION_PAUSED';
     const client = createHelpdeskAgentClient({
         env: {
             AI_SERVICE_CHAT_URL: 'http://127.0.0.1:8100/api/v1/chat',
@@ -20,7 +21,7 @@ test('a paused agent conversation keeps its 409 status without leaking upstream 
         httpClient: {
             async post() {
                 const error = new Error('private upstream pause details');
-                error.response = { status: 409 };
+                error.response = { status: 409, data: { error: { code: upstreamCode } } };
                 throw error;
             }
         }
@@ -35,6 +36,38 @@ test('a paused agent conversation keeps its 409 status without leaking upstream 
     assert.equal(res.statusCode, 409);
     assert.match(res.body.message, /đang chờ nhân viên/i);
     assert.doesNotMatch(JSON.stringify(res.body), /private upstream/i);
+    upstreamCode = 'RUN_IN_PROGRESS';
+    const busy = response();
+    await controller.chat({ body: { message: 'Xin chào' },
+        cookies: { session_uuid: SESSION_UUID }, user: { id: 'customer-123' } }, busy);
+    assert.equal(busy.statusCode, 409);
+    assert.equal(busy.body.code, 'AGENT_RUN_IN_PROGRESS');
+    assert.doesNotMatch(busy.body.message, /chờ nhân viên/i);
+});
+
+test('deferred erasure forwards the old page identity and preserves pending and cleared states', async () => {
+    let completed = false;
+    const controller = createAgentChatController({
+        client: createHelpdeskAgentClient({
+            env: { AI_SERVICE_CHAT_URL: 'http://127.0.0.1:8100/api/v1/chat', AI_SERVICE_AUTH_TOKEN: TEST_TOKEN },
+            httpClient: {
+                async delete(url, options) {
+                    assert.equal(url, `http://127.0.0.1:8100/api/v1/conversations/web-${PAGE_UUID}/state?defer=true`);
+                    assert.equal(options.headers['X-Principal-ID'], 'customer-123');
+                    return { data: { success: true, data: { cleared: completed, ...(completed ? {} : { pending: true }) } } };
+                }
+            }
+        })
+    });
+    const request = { body: { confirm: 'clear', defer: true }, headers: { 'x-agent-conversation-id': PAGE_UUID },
+        user: { id: 'customer-123' } };
+    const pending = response();
+    await controller.clear(request, pending);
+    assert.deepEqual(pending.body.data, { cleared: false, pending: true });
+    completed = true;
+    const done = response();
+    await controller.clear(request, done);
+    assert.deepEqual(done.body.data, { cleared: true, pending: false });
 });
 
 function response() {

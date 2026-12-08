@@ -52,7 +52,11 @@ function auxiliaryUrl(url, suffix) {
 
 function safeServiceFailure(error, operation = 'chat') {
     if (error?.response?.status === 409) {
-        return new AgentServiceError(operation === 'resume' ? 'AGENT_PAUSE_CONFLICT' : 'AGENT_CONVERSATION_PAUSED');
+        const code = error.response.data?.error?.code;
+        if (code === 'CONVERSATION_PAUSED') return new AgentServiceError('AGENT_CONVERSATION_PAUSED');
+        if (code === 'RUN_IN_PROGRESS') return new AgentServiceError('AGENT_RUN_IN_PROGRESS');
+        if (code === 'CONVERSATION_CLEARING') return new AgentServiceError('AGENT_CONVERSATION_CLEARING');
+        return new AgentServiceError(operation === 'resume' ? 'AGENT_PAUSE_CONFLICT' : 'AGENT_CONVERSATION_CONFLICT');
     }
     if (error?.response?.status === 403) return new AgentServiceError('AGENT_FORBIDDEN');
     if (error?.response?.status === 404) return new AgentServiceError('AGENT_NOT_FOUND');
@@ -282,17 +286,20 @@ function createHelpdeskAgentClient({ httpClient = axios, env = process.env } = {
                 payload: { status }, principalId, principalRole, requestId
             });
         },
-        async clear({ conversationId, principalId, principalRole, requestId }) {
+        async clear({ conversationId, principalId, principalRole, requestId, defer = false }) {
             const { url, token } = serviceConfig(env);
-            const endpoint = auxiliaryUrl(url, `/conversations/${encodeURIComponent(conversationId)}/state`);
+            const endpoint = new URL(auxiliaryUrl(url, `/conversations/${encodeURIComponent(conversationId)}/state`));
+            if (defer) endpoint.searchParams.set('defer', 'true');
             try {
-                const response = await httpClient.delete(endpoint, requestOptions(serviceHeaders(token, {
+                const response = await httpClient.delete(endpoint.toString(), requestOptions(serviceHeaders(token, {
                     conversationId, principalId, principalRole, requestId
                 })));
                 if (response?.data?.success !== true || typeof response?.data?.data?.cleared !== 'boolean') {
                     throw new AgentServiceError('AGENT_RESPONSE_INVALID');
                 }
-                return response.data.data.cleared;
+                const { cleared, pending } = response.data.data;
+                if (defer && !cleared && pending !== true) throw new AgentServiceError('AGENT_RESPONSE_INVALID');
+                return defer ? { cleared, pending: !cleared } : cleared;
             } catch (error) {
                 if (error instanceof AgentServiceError) throw error;
                 throw safeServiceFailure(error);
