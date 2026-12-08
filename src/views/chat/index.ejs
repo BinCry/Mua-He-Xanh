@@ -724,6 +724,7 @@
 
     async function sendAgentMessage(message, { hidden = false, showResponse = !hidden, handoffPreviewId = '' } = {}) {
         if (!agentMode || agentRequestPending || !message) return;
+        const conversation = window.HelpdeskAgentUI.conversationId();
         const input = document.getElementById('chat-input');
         const sendButton = document.getElementById('tourist-btn-send');
         const toggle = document.getElementById('agent-mode-toggle');
@@ -743,6 +744,7 @@
                 timeout: 40000,
                 headers: window.HelpdeskAgentUI.conversationHeaders()
             });
+            if (conversation !== window.HelpdeskAgentUI.conversationId()) return null;
             const output = response.data?.data?.output;
             if (response.data?.success !== true || !output || typeof output.type !== 'string') {
                 throw new Error('AGENT_RESPONSE_INVALID');
@@ -758,56 +760,48 @@
             }
             return output;
         } catch (error) {
-            if (!showResponse) return null;
+            if (!showResponse || conversation !== window.HelpdeskAgentUI.conversationId()) return null;
             agentMessages.pop();
-            const paused = error?.response?.status === 409;
-            addAgentMessage('assistant', paused
-                ? 'Hội thoại AI đang chờ nhân viên xử lý. Bạn có thể chuyển sang chat nhân viên.'
+            const paused = error?.response?.data?.code === 'AGENT_CONVERSATION_PAUSED';
+            addAgentMessage('assistant', error?.response?.status === 409
+                ? error.response.data.message
                 : 'Trợ lý AI tạm thời không khả dụng. Bạn có thể thử lại hoặc chuyển sang chat nhân viên.', [], false, [
                 ...(!paused ? [{ type: 'retry', label: 'Thử lại' }] : []),
                 { type: 'request_handoff', label: 'Chat nhân viên' }
             ]);
             return null;
         } finally {
-            agentRequestPending = false;
-            if (input) input.disabled = false;
-            if (sendButton) sendButton.disabled = false;
-            if (toggle) toggle.disabled = false;
-            renderAgentMessages();
-            if (input) input.focus();
+            if (conversation === window.HelpdeskAgentUI.conversationId()) {
+                agentRequestPending = false;
+                if (input) input.disabled = false;
+                if (sendButton) sendButton.disabled = false;
+                if (toggle) toggle.disabled = false;
+                renderAgentMessages();
+                if (input) input.focus();
+            }
         }
     }
 
     async function clearAgentConversation() {
-        if (!agentMode || agentRequestPending) return;
+        if (!agentMode) return;
         if (!window.confirm('Xóa lịch sử và yêu cầu đang chờ của hội thoại AI này?')) return;
-        const button = document.getElementById('agent-clear');
-        const input = document.getElementById('chat-input');
-        const sendButton = document.getElementById('tourist-btn-send');
-        const toggle = document.getElementById('agent-mode-toggle');
-        agentRequestPending = true;
-        if (button) button.disabled = true;
-        if (input) input.disabled = true;
-        if (sendButton) sendButton.disabled = true;
-        if (toggle) toggle.disabled = true;
-        try {
-            await axios.delete('/api/agent/conversation', {
-                data: { confirm: 'clear' },
-                timeout: 40000,
-                headers: window.HelpdeskAgentUI.conversationHeaders()
-            });
-            window.HelpdeskAgentUI.beginConversation();
-            agentMessages.length = 0;
-            addAgentMessage('assistant', 'Đã bắt đầu hội thoại AI mới. Bạn có thể nhập câu hỏi tiếp theo.');
-        } catch (error) {
-            window.alert(error.response?.data?.message || 'Chưa thể bắt đầu lại hội thoại AI. Hãy thử sau.');
-        } finally {
-            agentRequestPending = false;
-            if (button) button.disabled = false;
-            if (input) input.disabled = false;
-            if (sendButton) sendButton.disabled = false;
-            if (toggle) toggle.disabled = false;
+        const headers = window.HelpdeskAgentUI.conversationHeaders();
+        const conversation = window.HelpdeskAgentUI.beginConversation();
+        agentRequestPending = false;
+        for (const id of ['chat-input', 'tourist-btn-send', 'agent-mode-toggle']) {
+            const control = document.getElementById(id);
+            if (control) control.disabled = false;
         }
+        const greeting = { role: 'assistant', content: 'Đã bắt đầu hội thoại AI mới. Bạn có thể nhập câu hỏi tiếp theo.' };
+        const notice = { role: 'assistant', content: 'Đang xóa cuộc trò chuyện cũ.' };
+        agentMessages.splice(0, agentMessages.length, greeting, notice);
+        renderAgentMessages();
+        await window.HelpdeskAgentUI.eraseConversation(headers, message => {
+            if (conversation !== window.HelpdeskAgentUI.conversationId()) return;
+            notice.content = message;
+            window.HelpdeskAgentUI.save(currentUser?.id, agentMessages);
+            renderAgentMessages();
+        });
     }
 
     function toggleTouristEmoji(force) {

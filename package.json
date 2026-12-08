@@ -60,7 +60,10 @@
     "uuid": "^11.1.0"
   },
   "overrides": {
-    "uuid": "^11.1.0"
+    "uuid": "^11.1.0",
+    "exceljs": {
+      "unzipper": "0.12.5"
+    }
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.13.0",
