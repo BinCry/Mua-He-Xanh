@@ -158,7 +158,7 @@ binh-loi-healing/
 
 ### 2. Clone mã nguồn
 ```bash
-git clone https://github.com/td22042006/binh-loi-healing.git
+git clone https://github.com/BinCry/Mua-He-Xanh
 cd binh-loi-healing
 ```
 
