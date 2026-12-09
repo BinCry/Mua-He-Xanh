@@ -157,11 +157,6 @@ function createAgentChatController({ client = agentClient, env = process.env } =
                 return serviceFailure(res, error);
             }
         },
-        reviewPage(req, res) {
-            return res.render('admin/agent-review', {
-                title: 'Duyệt yêu cầu Trợ lý AI', layout: 'layouts/admin', adminPage: 'agent-review'
-            });
-        },
         inspectReview(req, res) {
             const receipt = readReviewReceipt(req.body?.receipt, env);
             if (!receipt) return res.status(400).json({ success: false, message: 'Mã bàn giao không hợp lệ hoặc đã hết hạn.' });
