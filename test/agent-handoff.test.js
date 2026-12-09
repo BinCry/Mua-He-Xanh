@@ -91,7 +91,7 @@ test('send writes the customer-edited summary with a deterministic id, then ackn
     }, sessions: { async findOrCreate() { return { id: 'session-1', user_id: 'customer-1' }; } },
     database: memoryDatabase({ writes }) });
     const output = res();
-    await controller.send(req({ previewId: 'preview-1', summary: 'Tôi cần đổi lịch booking sang ngày khác.', destinationId: 'dest-1' }), output);
+    await controller.send(req({ previewId: 'preview-1', summary: 'Tôi cần đổi lịch booking sang ngày khác.', destinationId: 'dest-1', conversationUserId: 'other-customer' }), output);
     assert.equal(output.statusCode, 200);
     assert.deepEqual(calls.map(call => call[0]), ['chat', 'handoff', 'ack']);
     assert.equal(calls[0][1].message, 'Gửi cho nhân viên');
@@ -103,9 +103,12 @@ test('send writes the customer-edited summary with a deterministic id, then ackn
     assert.equal(output.body.data.previewId, 'preview-1');
     assert.equal(writes.length, 1);
     assert.match(writes[0].sql, /ON CONFLICT \(id\) DO NOTHING/);
+    assert.match(writes[0].sql, /receiver_uuid, conversation_user_id,\s+destination_id/);
+    assert.match(writes[0].sql, /VALUES \(\$1, \$2, \$3, \$4, \$5, \$6, \$7, \$7, NOW\(\)\)/);
+    assert.deepEqual(writes[0].params.slice(1, 6), ['customer-1', 'session-1', null, 'customer-1', 'dest-1']);
     assert.equal(writes[0].params[0], previewIdOf('preview-1'));
     assert.equal(output.body.data.messageId, writes[0].params[0]);
-    assert.equal(writes[0].params[5], 'Tôi cần đổi lịch booking sang ngày khác.\nMã bàn giao: handoff-9');
+    assert.equal(writes[0].params[6], 'Tôi cần đổi lịch booking sang ngày khác.\nMã bàn giao: handoff-9');
 });
 test('retrying a send after a timeout uses the same id and writes the summary once', async () => {
     const writes = [];
@@ -125,7 +128,7 @@ test('retrying a send after a timeout uses the same id and writes the summary on
         assert.equal(output.body.data.status, 'waiting_for_human');
     }
     assert.equal(writes[0].params[0], writes[1].params[0]);
-    assert.match(writes[0].params[5], /Nội dung khách đã chỉnh/);
+    assert.match(writes[0].params[6], /Nội dung khách đã chỉnh/);
     assert.deepEqual(acknowledgements, ['handoff-1', 'handoff-1']);
 });
 test('send refuses a preview that no longer matches the stored handoff', async () => {
@@ -210,7 +213,7 @@ test('edited summary is bounded and redacted before live-chat storage', async ()
         summary: 'Liên hệ me@example.com, token=private-secret để hỗ trợ.'
     }), output);
     assert.equal(output.statusCode, 200);
-    assert.doesNotMatch(writes[0].params[5], /me@example.com|private-secret/);
+    assert.doesNotMatch(writes[0].params[6], /me@example.com|private-secret/);
 });
 test('handoff delivery acknowledgement uses the authenticated backend transport', async () => {
     let captured;

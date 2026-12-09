@@ -185,7 +185,14 @@ function createAgentHandoffController({ client = createHelpdeskAgentClient(), da
                 const lines = [reviewedSummary];
                 lines.push(`Mã bàn giao: ${handoffId}`);
                 const content = lines.join('\n').slice(0, 2000);
-                await db().query('INSERT INTO messages (id, sender_id, sender_uuid, receiver_uuid, destination_id, message, content, created_at) VALUES ($1, $2, $3, $4, $5, $6, $6, NOW()) ON CONFLICT (id) DO NOTHING', [id, principal.principalId, session.id, receiver, destinationId, content]);
+                await db().query(
+                    `INSERT INTO messages (
+                        id, sender_id, sender_uuid, receiver_uuid, conversation_user_id,
+                        destination_id, message, content, created_at
+                    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $7, NOW())
+                    ON CONFLICT (id) DO NOTHING`,
+                    [id, principal.principalId, session.id, receiver, principal.principalId, destinationId, content],
+                );
                 // The agent marks the handoff delivered only after the live chat
                 // stored the message. A retry after a timeout is safe: the insert
                 // deduplicates and the acknowledgement is idempotent.
