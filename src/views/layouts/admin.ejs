@@ -56,8 +56,10 @@
         .admin-brand-title { font-family: "Segoe UI", Arial, sans-serif !important; font-synthesis: none; }
         .sb-brand h5 { font-family: "Segoe UI", Arial, sans-serif; font-weight: 800; font-size: 1.15rem; color: var(--admin-primary); margin: 0; letter-spacing: 1px; }
         .sb-brand small { color: var(--admin-muted); font-size: 0.72rem; display: block; margin-top: 6px; }
-        .sb-nav { padding: 16px 12px; flex-grow: 1; overflow-y: auto; }
+        .sb-nav { flex: 1; min-height: 0; overflow-y: auto; }
+        .admin-sb .sb-nav { padding: 16px 12px; }
         .sb-label { font-size: 0.65rem; font-weight: 700; color: var(--admin-muted); text-transform: uppercase; letter-spacing: 2px; padding: 8px 12px; margin-top: 16px; }
+        .sb-label:first-child { margin-top: 0; }
         .sb-link { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 10px; color: var(--admin-muted); text-decoration: none; font-size: 0.85rem; font-weight: 500; transition: all 0.2s; margin-bottom: 2px; }
         .sb-link:hover { background: rgba(0,0,0,0.04); color: var(--admin-text); }
         .sb-link.active { background: var(--admin-primary); color: #fff; font-weight: 600; }
@@ -279,9 +281,6 @@
                     <a href="/admin/tickets" class="sb-link <%= typeof adminPage !== 'undefined' && adminPage === 'tickets' ? 'active' : '' %>">
                         <i class="bi bi-ticket-perforated-fill"></i> Phiếu hỗ trợ
                     </a>
-                    <a href="/admin/agent-review" class="sb-link <%= typeof adminPage !== 'undefined' && adminPage === 'agent-review' ? 'active' : '' %>">
-                        <i class="bi bi-clipboard-check"></i> Duyệt yêu cầu AI
-                    </a>
                     <a href="/admin/traces" class="sb-link <%= typeof adminPage !== 'undefined' && adminPage === 'traces' ? 'active' : '' %>">
                         <i class="bi bi-bezier2"></i> Agent traces
                     </a>
@@ -402,9 +401,9 @@
             </div>
 
             <!-- Navigation Links -->
-            <nav class="flex-grow-1 overflow-y-auto custom-scrollbar pe-1">
+            <nav class="sb-nav custom-scrollbar pe-1">
                 <% if (user.role === 'admin') { %>
-                    <div class="sb-label mt-0">Tổng quan</div>
+                    <div class="sb-label">Tổng quan</div>
                     <a href="/admin" class="sb-link <%= typeof adminPage !== 'undefined' && adminPage === 'dashboard' ? 'active' : '' %>">
                         <i class="bi bi-grid-1x2-fill"></i> Dashboard
                     </a>
@@ -452,7 +451,7 @@
                         <i class="bi bi-images"></i> Poster Hero Trang Chủ
                     </a>
                 <% } else if (user.role === 'manager') { %>
-                    <div class="sb-label mt-0">QUẢN LÝ ĐỊA ĐIỂM</div>
+                    <div class="sb-label">QUẢN LÝ ĐỊA ĐIỂM</div>
                     <a href="/manager" class="sb-link <%= typeof managerPage !== 'undefined' && managerPage === 'dashboard' ? 'active' : '' %>">
                         <i class="bi bi-grid-1x2-fill"></i> Bảng điều khiển
                     </a>
