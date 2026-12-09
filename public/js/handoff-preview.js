@@ -17,12 +17,15 @@
         status.setAttribute('role', 'status');
         status.textContent = 'Đang chuẩn bị bản tóm tắt…';
         const content = document.createElement('div');
+        const actions = document.createElement('div');
+        actions.className = 'd-flex align-items-center gap-2';
         const close = document.createElement('button');
         close.type = 'button';
         close.className = 'btn btn-sm btn-outline-secondary';
         close.textContent = 'Hủy';
         close.onclick = () => panel.remove();
-        panel.append(title, status, content, close);
+        actions.append(close);
+        panel.append(title, status, content, actions);
         document.body.append(panel);
 
         function render(data) {
@@ -47,7 +50,7 @@
                 go.className = 'btn btn-outline-success';
                 go.textContent = 'Vào chat nhân viên';
                 go.onclick = () => { panel.remove(); switchToStaff(); };
-                content.append(go);
+                actions.replaceChildren(go, close);
                 return;
             }
             close.textContent = 'Hủy';
@@ -65,7 +68,7 @@
             content.append(label, editor);
             const send = document.createElement('button');
             send.type = 'button';
-            send.className = 'btn btn-success me-2';
+            send.className = 'btn btn-success';
             send.textContent = typeof data.sendLabel === 'string' && data.sendLabel.trim()
                 ? data.sendLabel.trim()
                 : 'Gửi cho nhân viên';
@@ -108,7 +111,7 @@
                     close.disabled = false;
                 }
             };
-            content.append(send);
+            actions.replaceChildren(send, close);
             send.focus();
         }
 

@@ -50,6 +50,8 @@ test('preview uses one editable summary and the current page conversation', asyn
     assert.equal(editor.value, summary);
     assert.equal(ui.find(el => el.tag === 'img'), undefined);
     assert.equal(switched, 0);
+    const actions = greenButton(ui).parent;
+    assert.deepEqual(actions.children.map(button => button.textContent), ['Gửi cho nhân viên', 'Hủy']);
     editor.value = 'Please help with this booking';
     await greenButton(ui).onclick();
     assert.deepEqual(JSON.parse(JSON.stringify(calls[1].payload)), {
@@ -61,7 +63,7 @@ test('preview uses one editable summary and the current page conversation', asyn
     assert.equal(switched, 1);
     assert.deepEqual(ui.events, ['human-handoff-sent']);
     assert.equal(greenButton(ui), undefined);
-    assert.ok(ui.find(el => el.tag === 'button' && el.textContent === 'Vào chat nhân viên'));
+    assert.deepEqual(actions.children.map(button => button.textContent), ['Vào chat nhân viên', 'Đóng']);
 });
 
 test('recovered preview keeps the same editor and normal send action', async () => {
@@ -187,5 +189,5 @@ test('both chat surfaces open confirmation before staff delivery', () => {
 test('agent chat assets use a release URL so immutable browser caches receive fixes', () => {
     const source = fs.readFileSync(path.join(__dirname, '../src/views/layouts/main.ejs'), 'utf8');
     assert.match(source, /agent-chat-ui\.js\?v=<%= assetV %>-session-history-reset/);
-    assert.match(source, /handoff-preview\.js\?v=<%= assetV %>-uc04-page-conversation-1/);
+    assert.match(source, /handoff-preview\.js\?v=<%= assetV %>-action-row/);
 });
