@@ -574,12 +574,14 @@
                         const title = String(citation?.title || 'Nguồn đã kiểm chứng');
                         const href = safeAgentCitationUrl(citation?.url);
                         const source = href ? document.createElement('a') : document.createElement('span');
-                        source.className = 'd-block small text-success text-decoration-underline';
+                        source.className = href ? 'd-block small text-success text-decoration-underline' : 'd-block small text-muted';
                         source.textContent = title;
                         if (href) {
                             source.href = href;
-                            source.target = '_blank';
-                            source.rel = 'noopener noreferrer';
+                            if (new URL(href, window.location.origin).origin !== window.location.origin) {
+                                source.target = '_blank';
+                                source.rel = 'noopener noreferrer';
+                            }
                         }
                         sources.append(source);
                         if (citation?.locator) {

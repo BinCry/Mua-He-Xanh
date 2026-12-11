@@ -202,20 +202,48 @@ test('citation links allow safe source URLs and refuse unsafe schemes', () => {
     assert.equal(ui.citationUrl('https://user:pass@example.org/reference'), null);
 });
 
-test('both chat surfaces open every safe citation without replacing the conversation tab', () => {
-    for (const relativePath of [
-        '../src/views/chat/index.ejs',
-        '../src/views/layouts/main.ejs'
-    ]) {
-        const source = fs.readFileSync(path.join(__dirname, relativePath), 'utf8');
-        const renderer = source.match(
-            /source\.className = 'd-block small text-success text-decoration-underline';[\s\S]{0,800}sources\.append\(source\);/
-        );
+test('both chat views distinguish plain sources from internal and external citation links', () => {
+    const ui = agentUi();
+    const origin = 'https://www.dulichbinhloi.com';
+    for (const template of ['../src/views/chat/index.ejs', '../src/views/layouts/main.ejs']) {
+        const view = fs.readFileSync(path.join(__dirname, template), 'utf8');
+        const renderSource = view.match(/const href = safe(?:Floating)?AgentCitationUrl\(citation\?\.url\);[\s\S]*?sources\.append\(source\);/);
+        assert.ok(renderSource, template);
+        function render(url) {
+            const nodes = [];
+            vm.runInNewContext(renderSource[0], {
+                citation: { url },
+                title: 'Workshop booking',
+                titleText: 'Workshop booking',
+                safeAgentCitationUrl: ui.citationUrl,
+                safeFloatingAgentCitationUrl: ui.citationUrl,
+                window: { location: { origin } },
+                document: { createElement: tag => ({ tag }) },
+                sources: { append: node => nodes.push(node) },
+                URL
+            });
+            return nodes[0];
+        }
 
-        assert.ok(renderer, `${relativePath} must render safe citation links`);
-        assert.match(renderer[0], /source\.target = '_blank';/);
-        assert.match(renderer[0], /source\.rel = 'noopener noreferrer';/);
-        assert.doesNotMatch(renderer[0], /href\.startsWith\('https:\/\/'\)/);
+        for (const url of [null, 'javascript:void(0)']) {
+            const plain = render(url);
+            assert.equal(plain.tag, 'span');
+            assert.equal(plain.textContent, 'Workshop booking');
+            assert.doesNotMatch(plain.className, /underline/);
+            assert.equal(plain.href, undefined);
+        }
+
+        for (const url of ['/explore/chua-thanh-tam', origin + '/workshops/a']) {
+            const internal = render(url);
+            assert.equal(internal.tag, 'a');
+            assert.equal(new URL(internal.href, origin).href, new URL(url, origin).href);
+            assert.equal(internal.target, undefined);
+        }
+
+        const external = render('https://example.org/reference');
+        assert.equal(external.tag, 'a');
+        assert.equal(external.target, '_blank');
+        assert.equal(external.rel, 'noopener noreferrer');
     }
 });
 
