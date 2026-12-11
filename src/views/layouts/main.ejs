@@ -839,12 +839,14 @@
                             const titleText = String(citation?.title || 'Nguồn đã kiểm chứng');
                             const href = safeFloatingAgentCitationUrl(citation?.url);
                             const source = document.createElement(href ? 'a' : 'span');
-                            source.className = 'd-block small text-success text-decoration-underline';
+                            source.className = href ? 'd-block small text-success text-decoration-underline' : 'd-block small text-muted';
                             source.textContent = titleText;
                             if (href) {
                                 source.href = href;
-                                source.target = '_blank';
-                                source.rel = 'noopener noreferrer';
+                                if (new URL(href, window.location.origin).origin !== window.location.origin) {
+                                    source.target = '_blank';
+                                    source.rel = 'noopener noreferrer';
+                                }
                             }
                             sources.append(source);
                             if (citation?.locator) {
